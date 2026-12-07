@@ -1,0 +1,303 @@
+---
+const stages = [
+  {
+    id: 'socket',
+    module: 'src/socket_listener.py',
+    title: 'Catch non-zero exits on the user socket',
+    summary:
+      'Listens asynchronously for Podman die/died events over /run/user/<UID>/podman/podman.sock and fetches cgroup v2 limits plus the last 50 log lines in parallel.',
+  },
+  {
+    id: 'sanitize',
+    module: 'src/log_parser.py',
+    title: 'Strip CRI noise and classify failure mode',
+    summary:
+      'Decodes 8-byte Podman multiplexed stream frames, removes nanosecond timestamps, ANSI escapes, and long hex hashes before running a 5-class heuristic classifier.',
+  },
+  {
+    id: 'rag',
+    module: 'src/lexical_rag.py',
+    title: 'Retrieve local Markdown SOPs with BM25',
+    summary:
+      'Scores every ## section inside config/knowledge_base/*.md using Okapi BM25 and injects the top two runbook chunks bounded to 200 words.',
+  },
+  {
+    id: 'inference',
+    module: 'src/ai_client.py',
+    title: 'Draft RCA locally with a 4-section guard',
+    summary:
+      'Prompts local Ollama at temperature 0.1, strips <think> blocks, checks all four Markdown headings, and falls back deterministically if Ollama is down.',
+  },
+];
+---
+
+<section id="how-it-works" class="border-b border-rule">
+  <div class="rail-shell rail-tick">
+    <!-- Section Header -->
+    <div class="grid grid-cols-1 gap-4 border-b border-rule px-6 py-12 sm:py-16 lg:grid-cols-12 lg:items-end lg:px-10">
+      <div class="lg:col-span-7">
+        <h2 class="text-[30px] font-medium leading-[1.12] tracking-[-0.03em] text-ink sm:text-[38px]">
+          From container exit to verified Markdown
+        </h2>
+      </div>
+      <div class="lg:col-span-5">
+        <p class="text-[15px] leading-[1.6] text-ink-secondary">
+          Select a stage below to inspect the exact module boundary, data transformation, and safeguards inside the PodRCA pipeline.
+        </p>
+      </div>
+    </div>
+
+    <!-- Interactive Architectural Split -->
+    <div class="grid grid-cols-1 lg:grid-cols-12">
+      <!-- Left: Flush Selectable Module Rows -->
+      <div
+        class="divide-y divide-rule border-b border-rule lg:col-span-5 lg:border-r lg:border-b-0"
+        role="tablist"
+        aria-label="PodRCA pipeline stages"
+      >
+        {stages.map((stage, idx) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={idx === 0 ? 'true' : 'false'}
+            data-stage-tab={stage.id}
+            class:list={[
+              'stage-tab block w-full px-6 py-6 text-left transition-colors duration-150 lg:px-8',
+              idx === 0 ? 'bg-surface' : 'bg-ground hover:bg-surface-subtle',
+            ]}
+          >
+            <div
+              class:list={[
+                'stage-mod font-mono text-[12px] transition-colors duration-150',
+                idx === 0 ? 'text-accent font-medium' : 'text-ink-muted',
+              ]}
+            >
+              {stage.module}
+            </div>
+            <div class="mt-2 text-[16px] font-medium tracking-[-0.015em] text-ink">
+              {stage.title}
+            </div>
+            <p class="mt-2 text-[13.5px] leading-[1.6] text-ink-secondary">
+              {stage.summary}
+            </p>
+          </button>
+        ))}
+      </div>
+
+      <!-- Right: Stage Blueprint & Concrete Data Inspector -->
+      <div class="bg-surface-subtle p-6 sm:p-10 lg:col-span-7">
+        <!-- Panel 1: Socket Listener & Deduplication -->
+        <div data-stage-panel="socket" class="block space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3 font-mono text-[12px]">
+            <span class="text-ink">/run/user/1000/podman/podman.sock</span>
+            <span class="text-accent">asyncio.gather + 15s cooldown</span>
+          </div>
+
+          <div class="overflow-x-auto border border-rule bg-ground">
+            <table class="w-full border-collapse text-left font-mono text-[12px]">
+              <thead>
+                <tr class="border-b border-rule bg-surface text-[11px] text-ink-muted">
+                  <th class="px-4 py-2.5 font-medium">Container</th>
+                  <th class="px-4 py-2.5 font-medium">Image</th>
+                  <th class="px-4 py-2.5 font-medium">Memory</th>
+                  <th class="px-4 py-2.5 font-medium">Event</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-rule tabular-nums">
+                <tr>
+                  <td class="px-4 py-3 text-ink">edge-proxy</td>
+                  <td class="px-4 py-3 text-ink-secondary">nginx:alpine</td>
+                  <td class="px-4 py-3 text-ink-secondary">18.4 MB</td>
+                  <td class="px-4 py-3 text-ink-muted">running</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 text-ink">postgres-db</td>
+                  <td class="px-4 py-3 text-ink-secondary">postgres:16</td>
+                  <td class="px-4 py-3 text-ink-secondary">142.0 MB</td>
+                  <td class="px-4 py-3 text-ink-muted">running</td>
+                </tr>
+                <tr class="bg-accent-wash">
+                  <td class="px-4 py-3 font-medium text-ink">worker-img-1648</td>
+                  <td class="px-4 py-3 text-ink-secondary">python:3.11-slim</td>
+                  <td class="px-4 py-3 text-ink">limit 24.0 MB</td>
+                  <td class="px-4 py-3 font-medium text-accent">died (exit 137)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 border-t border-rule pt-5 sm:grid-cols-3">
+            <div>
+              <div class="font-mono text-[11px] text-ink-muted">Queue isolation</div>
+              <div class="mt-1 font-mono text-[13px] text-ink">asyncio.Queue</div>
+            </div>
+            <div>
+              <div class="font-mono text-[11px] text-ink-muted">Crash-loop cooldown</div>
+              <div class="mt-1 font-mono text-[13px] tabular-nums text-ink">15 seconds</div>
+            </div>
+            <div>
+              <div class="font-mono text-[11px] text-ink-muted">Cascade context</div>
+              <div class="mt-1 font-mono text-[13px] tabular-nums text-ink">Last 5 minutes</div>
+            </div>
+          </div>
+
+          <p class="text-[14px] leading-[1.65] text-ink-secondary">
+            When a non-zero exit arrives, the producer enqueues the event immediately without waiting on Ollama, while recent crashes from <code class="font-mono text-[12.5px] text-ink">reports/incidents_index.json</code> are attached for multi-container failure correlation.
+          </p>
+        </div>
+
+        <!-- Panel 2: Log Sanitizer & 5-Class Heuristic -->
+        <div data-stage-panel="sanitize" class="hidden space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3 font-mono text-[12px]">
+            <span class="text-ink">strip_multiplexed_headers() + sanitize_logs()</span>
+            <span class="tabular-nums text-accent">-58.51% mean payload</span>
+          </div>
+
+          <div class="space-y-4">
+            <div class="border border-rule bg-ground p-4">
+              <div class="flex items-center justify-between font-mono text-[11.5px] text-ink-muted">
+                <span>Raw CRI stream frame</span>
+                <span class="tabular-nums">745 bytes</span>
+              </div>
+              <pre class="mt-2.5 overflow-x-auto bg-surface p-3 font-mono text-[11.5px] leading-[1.65] text-ink-muted whitespace-pre-wrap break-all"><code>\x02\x00\x00\x00\x00\x00\x00\x6a 2022-09-05T12:34:56.789012345Z stderr F \x1b[31m[ERROR]\x1b[0m 8ae2a564ee0a91f4 worker.py:10 - MemoryError: cannot allocate memory</code></pre>
+            </div>
+
+            <div class="border border-obsidian-rule bg-obsidian p-4 text-[#eef0f4]">
+              <div class="flex items-center justify-between font-mono text-[11.5px] text-[#8e96a5]">
+                <span>Sanitized evidence passed to BM25 and SLM</span>
+                <span class="tabular-nums text-[#7ee787]">275 bytes (-63.1%)</span>
+              </div>
+              <pre class="mt-2.5 overflow-x-auto font-mono text-[12px] leading-[1.65] text-white whitespace-pre-wrap break-words"><code>[ERROR] &lt;HEX_ID&gt; worker.py:10 - MemoryError: cannot allocate memory</code></pre>
+            </div>
+          </div>
+
+          <div class="border-t border-rule pt-5">
+            <div class="font-mono text-[11.5px] text-ink-muted">Five heuristic triage categories</div>
+            <div class="mt-3 flex flex-wrap gap-2 font-mono text-[12px]">
+              <span class="border border-rule bg-ground px-2.5 py-1 text-ink">OOM</span>
+              <span class="border border-rule bg-ground px-2.5 py-1 text-ink">Port Collision</span>
+              <span class="border border-rule bg-ground px-2.5 py-1 text-ink">Permission Denied</span>
+              <span class="border border-rule bg-ground px-2.5 py-1 text-ink">Dependency Timeout</span>
+              <span class="border border-rule bg-ground px-2.5 py-1 text-ink">Application Crash</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 3: Lexical BM25 Retrieval -->
+        <div data-stage-panel="rag" class="hidden space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3 font-mono text-[12px]">
+            <span class="text-ink">config/knowledge_base/*.md</span>
+            <span class="tabular-nums text-accent">0.148 ms mean query</span>
+          </div>
+
+          <div class="grid grid-cols-3 divide-x divide-rule border border-rule bg-ground font-mono">
+            <div class="p-4">
+              <div class="text-[11px] text-ink-muted">Startup index</div>
+              <div class="mt-1 text-[16px] font-medium tabular-nums text-ink">0.587 ms</div>
+            </div>
+            <div class="p-4">
+              <div class="text-[11px] text-ink-muted">Indexed chunks</div>
+              <div class="mt-1 text-[16px] font-medium tabular-nums text-ink">17 sections</div>
+            </div>
+            <div class="p-4">
+              <div class="text-[11px] text-ink-muted">Context cap</div>
+              <div class="mt-1 text-[16px] font-medium tabular-nums text-ink">Top 2 / 200w</div>
+            </div>
+          </div>
+
+          <div class="border border-rule bg-ground p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-2.5 font-mono text-[11.5px]">
+              <span class="font-medium text-accent">Top-1 match: oom_troubleshooting.md</span>
+              <span class="tabular-nums text-ink-muted">k1=1.5, b=0.75</span>
+            </div>
+            <div class="mt-3 space-y-2 font-mono text-[12px] leading-[1.65] text-ink-secondary">
+              <div class="font-medium text-ink">## 1. Out of Memory (Exit Code 137)</div>
+              <div>Error Pattern: exit code 137, OOMKilled=True, MemoryError, cannot allocate memory</div>
+              <div>Remediation: inspect memory.max and restart container with explicit -m and --memory-swap limits</div>
+            </div>
+          </div>
+
+          <p class="text-[14px] leading-[1.65] text-ink-secondary">
+            Exact error strings such as <code class="font-mono text-[12.5px] text-ink">ECONNREFUSED</code>, <code class="font-mono text-[12.5px] text-ink">still could not bind()</code>, and <code class="font-mono text-[12.5px] text-ink">exit 137</code> match lexical BM25 cleanly without running an embedding model on CPU.
+          </p>
+        </div>
+
+        <!-- Panel 4: Local 4-Bit SLM + Deterministic Guard -->
+        <div data-stage-panel="inference" class="hidden space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3 font-mono text-[12px]">
+            <span class="text-ink">Ollama local REST API (qwen2.5-coder:1.5b)</span>
+            <span class="tabular-nums text-accent">GGUF Q4_K_M</span>
+          </div>
+
+          <div class="border border-rule bg-ground p-5">
+            <div class="flex items-center justify-between font-mono text-[12px]">
+              <span class="text-ink">4-bit quantized footprint vs FP16 weights</span>
+              <span class="tabular-nums text-accent">~1.0 GB vs ~3.1 GB</span>
+            </div>
+            <div class="mt-3 h-2 w-full bg-surface">
+              <div class="h-full w-[32%] bg-ink"></div>
+            </div>
+            <div class="mt-4 grid grid-cols-3 gap-4 border-t border-rule pt-3 font-mono text-[11.5px] text-ink-secondary">
+              <div>temperature: 0.1</div>
+              <div>num_predict: 420</div>
+              <div>repeat_penalty: 1.15</div>
+            </div>
+          </div>
+
+          <div class="border border-obsidian-rule bg-obsidian p-5 font-mono text-[12px] text-[#eef0f4]">
+            <div class="text-[#8e96a5]">validate_and_clean_rca() contract</div>
+            <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div class="border border-obsidian-rule bg-obsidian-raised px-3 py-2 text-[#d5d9e2]">
+                1. ### Incident Summary
+              </div>
+              <div class="border border-obsidian-rule bg-obsidian-raised px-3 py-2 text-[#d5d9e2]">
+                2. ### Root Cause Analysis
+              </div>
+              <div class="border border-obsidian-rule bg-obsidian-raised px-3 py-2 text-[#d5d9e2]">
+                3. ### Key Log Evidence
+              </div>
+              <div class="border border-obsidian-rule bg-obsidian-raised px-3 py-2 text-[#d5d9e2]">
+                4. ### Verified Remediation
+              </div>
+            </div>
+            <p class="mt-3.5 font-sans text-[13px] leading-[1.6] text-[#9aa3b2]">
+              Automatically strips <code class="font-mono text-[11.5px] text-white">&lt;think&gt;...&lt;/think&gt;</code> tags from reasoning models and trims leaked raw SOP dumps. If any heading is missing or Ollama is offline, <code class="font-mono text-[11.5px] text-white">build_fallback_report()</code> writes a complete 4-section Markdown file deterministically.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const stageTabs = document.querySelectorAll<HTMLButtonElement>('[data-stage-tab]');
+  const stagePanels = document.querySelectorAll<HTMLElement>('[data-stage-panel]');
+
+  stageTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.stageTab;
+
+      stageTabs.forEach((btn) => {
+        const isCurrent = btn === tab;
+        btn.setAttribute('aria-selected', String(isCurrent));
+        btn.classList.toggle('bg-surface', isCurrent);
+        btn.classList.toggle('bg-ground', !isCurrent);
+        btn.classList.toggle('hover:bg-surface-subtle', !isCurrent);
+
+        const mod = btn.querySelector('.stage-mod');
+        if (mod) {
+          mod.classList.toggle('text-accent', isCurrent);
+          mod.classList.toggle('font-medium', isCurrent);
+          mod.classList.toggle('text-ink-muted', !isCurrent);
+        }
+      });
+
+      stagePanels.forEach((panel) => {
+        const show = panel.dataset.stagePanel === target;
+        panel.classList.toggle('block', show);
+        panel.classList.toggle('hidden', !show);
+      });
+    });
+  });
+</script>

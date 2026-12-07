@@ -1,0 +1,41 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Navbar from '../components/Navbar.astro';
+import Hero from '../components/Hero.astro';
+import ArchitectureGrid from '../components/ArchitectureGrid.astro';
+import HowItWorksStage from '../components/HowItWorksStage.astro';
+import BenchmarkLedger from '../components/BenchmarkLedger.astro';
+import InstallSection from '../components/InstallSection.astro';
+import Footer from '../components/Footer.astro';
+---
+
+<Layout>
+  <Navbar active="home" />
+  <main id="main-content">
+    <Hero />
+    <ArchitectureGrid />
+    <HowItWorksStage />
+    <BenchmarkLedger />
+    <InstallSection />
+  </main>
+  <Footer />
+</Layout>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('.copy-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const text = btn.dataset.copy;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        const prev = btn.textContent;
+        btn.textContent = 'Copied';
+        setTimeout(() => {
+          btn.textContent = prev;
+        }, 1600);
+      } catch {
+        // Ignore clipboard denial
+      }
+    });
+  });
+</script>

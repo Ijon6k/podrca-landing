@@ -1,0 +1,162 @@
+---
+interface Props {
+  active?: 'home' | 'docs';
+}
+
+const { active = 'home' } = Astro.props;
+const repoUrl = 'https://github.com/Ijon6k/podrca';
+---
+
+<header class="sticky top-0 z-50 border-b border-rule bg-ground/95 backdrop-blur-xs">
+  <div class="rail-shell flex h-16 items-center justify-between px-6 lg:px-10">
+    <a
+      href="/"
+      class="inline-flex items-center gap-2.5 text-[15px] font-medium tracking-[-0.02em] text-ink"
+    >
+      <span
+        class="grid h-5 w-5 grid-cols-2 gap-[2px] rounded-[2px] bg-ink p-[3px]"
+        aria-hidden="true"
+      >
+        <span class="bg-ground"></span>
+        <span class="bg-accent"></span>
+        <span class="bg-ink-secondary"></span>
+        <span class="bg-ground"></span>
+      </span>
+      <span>PodRCA</span>
+    </a>
+
+    <nav class="hidden items-center gap-7 text-[14px] md:flex" aria-label="Primary">
+      <a
+        href={active === 'home' ? '#how-it-works' : '/#how-it-works'}
+        class="text-ink-secondary transition-colors duration-150 hover:text-ink"
+      >
+        Pipeline
+      </a>
+      <a
+        href={active === 'home' ? '#benchmarks' : '/#benchmarks'}
+        class="text-ink-secondary transition-colors duration-150 hover:text-ink"
+      >
+        Benchmarks
+      </a>
+      <a
+        href={active === 'home' ? '#install' : '/#install'}
+        class="text-ink-secondary transition-colors duration-150 hover:text-ink"
+      >
+        Install
+      </a>
+      <a
+        href="/docs"
+        class:list={[
+          'transition-colors duration-150',
+          active === 'docs' ? 'font-medium text-ink' : 'text-ink-secondary hover:text-ink',
+        ]}
+      >
+        Documentation
+      </a>
+      <a
+        href={repoUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex h-9 items-center rounded-[4px] border border-rule-strong bg-ground px-3.5 text-[13px] font-medium text-ink transition-colors duration-150 hover:border-ink hover:bg-surface"
+      >
+        GitHub
+      </a>
+    </nav>
+
+    <button
+      id="mobile-menu-toggle"
+      type="button"
+      aria-expanded="false"
+      aria-controls="mobile-nav-panel"
+      aria-label="Toggle navigation menu"
+      class="inline-flex h-10 w-10 items-center justify-center rounded-[4px] border border-rule text-ink transition-colors duration-150 hover:border-ink md:hidden"
+    >
+      <svg
+        id="mobile-menu-icon-open"
+        class="h-4 w-4"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
+        <path d="M2 4.5h12M2 8h12M2 11.5h12" stroke-linecap="square" />
+      </svg>
+      <svg
+        id="mobile-menu-icon-close"
+        class="hidden h-4 w-4"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
+        <path d="M3.5 3.5l9 9m0-9l-9 9" stroke-linecap="square" />
+      </svg>
+    </button>
+  </div>
+
+  <div
+    id="mobile-nav-panel"
+    class="hidden border-t border-rule bg-ground px-6 py-4 md:hidden"
+  >
+    <nav class="flex flex-col divide-y divide-rule text-[15px]" aria-label="Mobile">
+      <a
+        href={active === 'home' ? '#how-it-works' : '/#how-it-works'}
+        class="mobile-nav-link py-3 text-ink-secondary hover:text-ink"
+      >
+        Pipeline
+      </a>
+      <a
+        href={active === 'home' ? '#benchmarks' : '/#benchmarks'}
+        class="mobile-nav-link py-3 text-ink-secondary hover:text-ink"
+      >
+        Benchmarks
+      </a>
+      <a
+        href={active === 'home' ? '#install' : '/#install'}
+        class="mobile-nav-link py-3 text-ink-secondary hover:text-ink"
+      >
+        Install
+      </a>
+      <a
+        href="/docs"
+        class="mobile-nav-link py-3 text-ink-secondary hover:text-ink"
+      >
+        Documentation
+      </a>
+      <a
+        href={repoUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="mobile-nav-link py-3 font-medium text-ink"
+      >
+        GitHub
+      </a>
+    </nav>
+  </div>
+</header>
+
+<script>
+  const toggleBtn = document.getElementById('mobile-menu-toggle');
+  const panel = document.getElementById('mobile-nav-panel');
+  const openIcon = document.getElementById('mobile-menu-icon-open');
+  const closeIcon = document.getElementById('mobile-menu-icon-close');
+
+  const setOpen = (isOpen: boolean) => {
+    if (!toggleBtn || !panel || !openIcon || !closeIcon) return;
+    toggleBtn.setAttribute('aria-expanded', String(isOpen));
+    panel.classList.toggle('hidden', !isOpen);
+    openIcon.classList.toggle('hidden', isOpen);
+    closeIcon.classList.toggle('hidden', !isOpen);
+  };
+
+  toggleBtn?.addEventListener('click', () => {
+    const currentlyOpen = toggleBtn.getAttribute('aria-expanded') === 'true';
+    setOpen(!currentlyOpen);
+  });
+
+  document.querySelectorAll('.mobile-nav-link').forEach((link) => {
+    link.addEventListener('click', () => setOpen(false));
+  });
+</script>

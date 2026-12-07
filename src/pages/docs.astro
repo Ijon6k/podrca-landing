@@ -1,0 +1,451 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import { incidentCases, categoryMetrics, pipelineModules } from '../data/telemetry';
+
+const first = incidentCases[0];
+const maxChartSec = 30.0;
+
+const slmOptions = [
+  {
+    model: 'qwen2.5-coder:1.5b',
+    size: '~1.0 GB',
+    note: 'Default quantized GGUF Q4_K_M model with strong CLI flag and error log accuracy on CPU.',
+  },
+  {
+    model: 'qwen3:1.7b',
+    size: '~1.1 GB',
+    note: 'Reasoning model supported directly; PodRCA strips <think>...</think> blocks automatically.',
+  },
+  {
+    model: 'llama3.2:1b / gemma3:1b',
+    size: '~0.8 GB',
+    note: 'Compact 1B models for tight host RAM budgets.',
+  },
+  {
+    model: 'qwen2.5-coder:3b',
+    size: '~1.9 GB',
+    note: 'Higher capacity option when extra host memory and CPU headroom are available.',
+  },
+];
+
+const sopExample = `# Redis Troubleshooting Guide
+
+## 1. Connection Refused on Port 6379
+- **Error Pattern / Symptoms**: ECONNREFUSED, Connection refused, Could not connect to Redis
+- **Root Cause**: The Redis container is stopped or not attached to the same Podman network.
+- **SRE Remediation**:
+  podman ps -a | grep redis
+  podman network inspect app-net`;
+
+const chaosCmd = `# 6 deterministic scenarios (OOM, Port, Permission, Read-Only FS, Timeout, Crash)
+bash chaos_testbed/run_chaos_experiments.sh
+
+# Randomized container failures across 9 scenarios
+ROUNDS=1 bash chaos_testbed/run_random_chaos.sh
+
+# Quantitative evaluation using the PodRCA container (no host Python needed)
+podman run --rm \\
+  -v "$(pwd)/reports:/app/reports:ro,Z" \\
+  -v "$(pwd)/eval:/app/eval:Z" \\
+  ghcr.io/ijon6k/podrca:latest python eval/evaluate.py`;
+---
+
+<Layout
+  title="Documentation | PodRCA"
+  description="Technical reference, module architecture, recorded incident reports, CPU-only benchmarks, and custom Markdown SOP configuration for PodRCA."
+>
+  <Navbar active="docs" />
+
+  <main id="main-content">
+    <!-- Docs Masthead -->
+    <section class="border-b border-rule">
+      <div class="rail-shell px-6 pt-14 pb-12 sm:pt-20 sm:pb-16 lg:px-10">
+        <h1 class="max-w-3xl text-[36px] font-medium leading-[1.08] tracking-[-0.035em] text-ink sm:text-[48px]">
+          Architecture, recorded reports, and benchmarks
+        </h1>
+        <p class="mt-5 max-w-2xl text-[16px] leading-[1.65] text-ink-secondary">
+          Technical reference for the PodRCA daemon: how Rootless Podman socket events flow through sanitization and BM25 retrieval, recorded outputs from chaos tests, CPU latency telemetry, and how to extend local Markdown runbooks.
+        </p>
+
+        <nav
+          aria-label="Documentation sections"
+          class="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-rule pt-5 font-mono text-[12.5px] text-ink-secondary"
+        >
+          <a href="#reports" class="transition-colors duration-150 hover:text-accent">Recorded reports</a>
+          <a href="#modules" class="transition-colors duration-150 hover:text-accent">System modules</a>
+          <a href="#benchmarks" class="transition-colors duration-150 hover:text-accent">Benchmarks</a>
+          <a href="#models" class="transition-colors duration-150 hover:text-accent">Models &amp; SOPs</a>
+          <a href="#reproduce" class="transition-colors duration-150 hover:text-accent">Chaos testbed</a>
+        </nav>
+      </div>
+    </section>
+
+    <!-- Recorded Incident Reports -->
+    <section id="reports" class="border-b border-rule">
+      <div class="rail-shell rail-tick px-6 py-14 sm:py-16 lg:px-10">
+        <div class="max-w-2xl">
+          <h2 class="text-[26px] font-medium tracking-[-0.025em] text-ink sm:text-[30px]">
+            Recorded incident reports
+          </h2>
+          <p class="mt-2.5 text-[15px] leading-[1.6] text-ink-secondary">
+            Inspect three recorded runs from <code class="font-mono text-[13px] text-ink">reports/*.md</code>, including a deterministic fallback run triggered when the 1.5B model skipped a required heading.
+          </p>
+        </div>
+
+        <div class="mt-8 overflow-hidden rounded-[4px] border border-rule bg-ground">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-surface px-4 py-2 sm:px-5">
+            <div class="flex flex-wrap gap-1" role="tablist" aria-label="Recorded chaos reports">
+              {incidentCases.map((item, idx) => (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={idx === 0 ? 'true' : 'false'}
+                  data-doc-incident={item.id}
+                  data-doc-json={JSON.stringify(item)}
+                  class:list={[
+                    'doc-inc-tab min-h-[36px] rounded-[3px] px-3.5 py-1.5 font-mono text-[12px] transition-colors duration-150',
+                    idx === 0
+                      ? 'bg-ground font-medium text-ink shadow-[0_1px_2px_rgba(13,15,18,0.06)]'
+                      : 'text-ink-secondary hover:text-ink',
+                  ]}
+                >
+                  {item.containerName} ({item.category})
+                </button>
+              ))}
+            </div>
+            <span id="d-report-file" class="hidden font-mono text-[11.5px] text-ink-muted sm:inline">
+              {first.reportFile}
+            </span>
+          </div>
+
+          <!-- Metadata strip -->
+          <div class="grid grid-cols-2 gap-4 border-b border-rule bg-surface-subtle px-5 py-4 font-mono text-[12px] sm:grid-cols-5">
+            <div>
+              <span class="block text-[11px] text-ink-muted">container</span>
+              <span id="d-container" class="text-ink">{first.containerName}</span>
+            </div>
+            <div>
+              <span class="block text-[11px] text-ink-muted">exit_code</span>
+              <span id="d-exit" class="tabular-nums text-accent">
+                {first.exitCode} (OOM={first.oomKilled ? 'True' : 'False'})
+              </span>
+            </div>
+            <div>
+              <span class="block text-[11px] text-ink-muted">category</span>
+              <span id="d-category" class="text-ink">{first.category}</span>
+            </div>
+            <div>
+              <span class="block text-[11px] text-ink-muted">latency</span>
+              <span id="d-latency" class="tabular-nums text-ink">{first.latencyMs}</span>
+            </div>
+            <div class="col-span-2 sm:col-span-1">
+              <span class="block text-[11px] text-ink-muted">generator</span>
+              <span id="d-engine" class="text-ink">{first.engine}</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 divide-y divide-rule lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+            <div class="space-y-4 p-5 sm:p-6 lg:col-span-5">
+              <div>
+                <div class="font-mono text-[11.5px] text-ink-muted">Raw CRI stream line</div>
+                <pre
+                  id="d-raw"
+                  class="mt-2 whitespace-pre-wrap break-all rounded-[3px] bg-obsidian p-3.5 font-mono text-[11.5px] leading-[1.6] text-[#9aa3b2]"
+                ><code>{first.rawCriLine}</code></pre>
+              </div>
+              <div>
+                <div class="font-mono text-[11.5px] text-accent">Sanitized log evidence</div>
+                <pre
+                  id="d-clean"
+                  class="mt-2 whitespace-pre-wrap break-words rounded-[3px] bg-obsidian p-3.5 font-mono text-[11.5px] leading-[1.6] text-white"
+                ><code>{first.sanitizedLog}</code></pre>
+              </div>
+              <div>
+                <div class="font-mono text-[11.5px] text-ink-muted">BM25 Top-1 SOP match</div>
+                <div
+                  id="d-bm25"
+                  class="mt-2 border border-rule bg-surface px-3.5 py-2.5 font-mono text-[12px] text-ink"
+                >
+                  {first.bm25Match}
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-4 p-5 sm:p-6 lg:col-span-7">
+              <div class="flex flex-col gap-1 border-b border-rule pb-3 sm:flex-row sm:items-center sm:justify-between">
+                <span class="font-mono text-[11.5px] text-ink-muted">Generated 4-section Markdown output</span>
+                <span id="d-image" class="font-mono text-[11.5px] text-ink-secondary">{first.image}</span>
+              </div>
+
+              <div class="space-y-4 text-[14px]">
+                <div>
+                  <div class="font-mono text-[11.5px] text-ink-muted">### Incident Summary</div>
+                  <p id="d-summary" class="mt-1 leading-[1.6] text-ink">{first.rcaSummary}</p>
+                </div>
+                <div>
+                  <div class="font-mono text-[11.5px] text-ink-muted">### Root Cause Analysis (RCA)</div>
+                  <p id="d-diagnosis" class="mt-1 leading-[1.65] text-ink-secondary">{first.rcaDiagnosis}</p>
+                </div>
+                <div>
+                  <div class="font-mono text-[11.5px] text-ink-muted">### Verified Remediation (SOP)</div>
+                  <pre
+                    id="d-remediation"
+                    class="mt-2 whitespace-pre-wrap break-words rounded-[3px] bg-obsidian p-4 font-mono text-[11.5px] leading-[1.65] text-[#d5f5e3]"
+                  ><code>{first.remediationCmd}</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- System Modules -->
+    <section id="modules" class="border-b border-rule">
+      <div class="rail-shell rail-tick px-6 py-14 sm:py-16 lg:px-10">
+        <div class="max-w-2xl">
+          <h2 class="text-[26px] font-medium tracking-[-0.025em] text-ink sm:text-[30px]">
+            System modules
+          </h2>
+          <p class="mt-2.5 text-[15px] leading-[1.6] text-ink-secondary">
+            PodRCA runs as a single Python asyncio container attached to the unprivileged user Podman socket and a local Ollama endpoint over <code class="font-mono text-[13px] text-ink">host.containers.internal:11434</code>.
+          </p>
+        </div>
+
+        <div class="mt-8 divide-y divide-rule border-y border-rule">
+          {pipelineModules.map((mod) => (
+            <div class="grid grid-cols-1 gap-2 py-5 lg:grid-cols-12 lg:gap-8">
+              <div class="font-mono text-[12.5px] text-accent lg:col-span-3">{mod.module}</div>
+              <div class="text-[15px] font-medium text-ink lg:col-span-3">{mod.title}</div>
+              <p class="text-[14px] leading-[1.65] text-ink-secondary lg:col-span-6">{mod.detail}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Chaos Testbed Benchmarks -->
+    <section id="benchmarks" class="border-b border-rule">
+      <div class="rail-shell rail-tick px-6 py-14 sm:py-16 lg:px-10">
+        <div class="max-w-2xl">
+          <h2 class="text-[26px] font-medium tracking-[-0.025em] text-ink sm:text-[30px]">
+            Chaos testbed benchmarks
+          </h2>
+          <p class="mt-2.5 text-[15px] leading-[1.6] text-ink-secondary">
+            Measured on an Intel Core i5-1334U CPU (no GPU) across 26 randomized container failures using <code class="font-mono text-[13px] text-ink">qwen2.5-coder:1.5b</code> (GGUF <code class="font-mono text-[13px] text-ink">Q4_K_M</code>), plus 20 resilience runs while Ollama was offline.
+          </p>
+        </div>
+
+        <div class="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-12">
+          <!-- Latency Bars -->
+          <div class="lg:col-span-5">
+            <div class="flex items-baseline justify-between border-b border-rule pb-3">
+              <h3 class="text-[15px] font-medium text-ink">Mean latency by category</h3>
+              <span class="font-mono text-[11.5px] text-ink-muted">target &lt; 30.0s</span>
+            </div>
+
+            <div class="mt-5 space-y-5 border border-rule bg-surface-subtle p-5">
+              {categoryMetrics.map((row) => {
+                const pct = Math.min(100, (row.meanLatencySec / maxChartSec) * 100);
+                return (
+                  <div>
+                    <div class="flex items-center justify-between gap-3 font-mono text-[12px]">
+                      <span class="text-ink">{row.category}</span>
+                      <span class="tabular-nums text-accent">{row.meanLatencySec.toFixed(2)}s</span>
+                    </div>
+                    <div class="mt-2 h-1.5 w-full bg-rule">
+                      <div class="h-full bg-accent" style={`width: ${pct.toFixed(1)}%`} />
+                    </div>
+                  </div>
+                );
+              })}
+              <div class="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3 font-mono text-[11.5px] text-ink-muted">
+                <span>Mean 12.74s</span>
+                <span>Median 11.90s / P95 19.61s</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Per-category Telemetry Table -->
+          <div class="lg:col-span-7">
+            <div class="flex items-baseline justify-between border-b border-rule pb-3">
+              <h3 class="text-[15px] font-medium text-ink">Per-category telemetry</h3>
+              <span class="font-mono text-[11.5px] text-ink-muted">eval_summary.json (n = 26)</span>
+            </div>
+
+            <div class="mt-5 overflow-x-auto border-b border-rule">
+              <table class="w-full min-w-[500px] border-collapse text-left">
+                <thead>
+                  <tr class="border-b border-rule font-mono text-[11.5px] text-ink-muted">
+                    <th class="py-3 pr-3 font-medium">Category</th>
+                    <th class="px-3 py-3 font-medium">n</th>
+                    <th class="px-3 py-3 font-medium">Mean</th>
+                    <th class="px-3 py-3 font-medium">SLM / Guard</th>
+                    <th class="py-3 pl-3 text-right font-medium">CRI payload</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-rule font-mono text-[12px] tabular-nums">
+                  {categoryMetrics.map((row) => (
+                    <tr>
+                      <td class="py-3.5 pr-3 font-sans text-[13.5px] text-ink">{row.category}</td>
+                      <td class="px-3 py-3.5 text-ink-secondary">{row.samples}</td>
+                      <td class="px-3 py-3.5 text-ink">{row.meanLatencySec.toFixed(2)}s</td>
+                      <td class="px-3 py-3.5 text-ink-secondary">{row.slmCount} / {row.fallbackCount}</td>
+                      <td class="py-3.5 pl-3 text-right text-accent">
+                        {row.rawBytes} to {row.cleanBytes} B (-{row.reductionPct})
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="mt-5 space-y-2.5 text-[13.5px] leading-[1.65] text-ink-secondary">
+              <p>
+                <span class="font-medium text-ink">BM25 retrieval:</span> Indexed 17 Markdown SOP chunks across 5 files in 0.587 ms with 0.148 ms mean query time (P95 0.211 ms) and 100% top-2 source hit rate.
+              </p>
+              <p>
+                <span class="font-medium text-ink">Observed limitations:</span> Port Collision had a small sample (n = 2) where both runs used the deterministic fallback guard after the 1.5B model skipped required Markdown headings. Across 20 additional runs while Ollama was offline, every incident report was preserved via fallback with zero lost events.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Models & Custom SOPs -->
+    <section id="models" class="border-b border-rule">
+      <div class="rail-shell rail-tick grid grid-cols-1 lg:grid-cols-12">
+        <div class="border-b border-rule px-6 py-14 lg:col-span-6 lg:border-r lg:border-b-0 lg:px-10 lg:py-16">
+          <h2 class="text-[24px] font-medium tracking-[-0.025em] text-ink">
+            CPU-friendly Ollama models
+          </h2>
+          <p class="mt-2 text-[14.5px] leading-[1.6] text-ink-secondary">
+            Switch models by setting <code class="font-mono text-[12.5px] text-ink">OLLAMA_MODEL</code> in <code class="font-mono text-[12.5px] text-ink">deploy/compose.yml</code> or your Quadlet unit and restarting PodRCA.
+          </p>
+
+          <dl class="mt-6 divide-y divide-rule border-y border-rule">
+            {slmOptions.map((item) => (
+              <div class="py-4">
+                <div class="flex items-baseline justify-between gap-2">
+                  <dt class="font-mono text-[13px] font-medium text-accent">{item.model}</dt>
+                  <span class="font-mono text-[11.5px] tabular-nums text-ink-muted">{item.size}</span>
+                </div>
+                <dd class="mt-1.5 text-[13.5px] leading-[1.6] text-ink-secondary">{item.note}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <div class="px-6 py-14 lg:col-span-6 lg:px-10 lg:py-16">
+          <h2 class="text-[24px] font-medium tracking-[-0.025em] text-ink">
+            Adding custom SOP runbooks
+          </h2>
+          <p class="mt-2 text-[14.5px] leading-[1.6] text-ink-secondary">
+            Drop any Markdown file into <code class="font-mono text-[12.5px] text-ink">config/knowledge_base/</code> formatted under <code class="font-mono text-[12.5px] text-ink">##</code> headings, then restart PodRCA so the BM25 index reloads.
+          </p>
+
+          <pre class="mt-6 whitespace-pre-wrap break-words rounded-[3px] bg-obsidian p-5 font-mono text-[12px] leading-[1.7] text-[#e2e6ef]"><code>{sopExample}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reproduce Chaos Testbed -->
+    <section id="reproduce" class="border-b border-rule">
+      <div class="rail-shell rail-tick px-6 py-14 sm:py-16 lg:px-10">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div class="max-w-2xl">
+            <h2 class="text-[26px] font-medium tracking-[-0.025em] text-ink sm:text-[30px]">
+              Reproduce the chaos testbed
+            </h2>
+            <p class="mt-2 text-[15px] leading-[1.6] text-ink-secondary">
+              Trigger Rootless Podman container failures locally and compute classification accuracy, 4-section validity, and latency metrics directly inside the container image.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-copy={chaosCmd}
+            class="copy-btn inline-flex min-h-[38px] items-center rounded-[3px] border border-rule-strong bg-ground px-3.5 font-mono text-[12px] text-ink transition-colors duration-150 hover:border-ink"
+          >
+            Copy commands
+          </button>
+        </div>
+
+        <pre class="mt-6 whitespace-pre-wrap break-words rounded-[3px] bg-obsidian p-5 font-mono text-[12px] leading-[1.78] text-[#e2e6ef]"><code>{chaosCmd}</code></pre>
+      </div>
+    </section>
+  </main>
+
+  <Footer />
+</Layout>
+
+<script>
+  const docTabs = document.querySelectorAll<HTMLButtonElement>('[data-doc-incident]');
+  const activeTabCls = ['bg-ground', 'font-medium', 'text-ink', 'shadow-[0_1px_2px_rgba(13,15,18,0.06)]'];
+  const inactiveTabCls = ['text-ink-secondary', 'hover:text-ink'];
+  const el = (id: string) => document.getElementById(id);
+
+  docTabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const raw = btn.dataset.docJson;
+      if (!raw) return;
+      const data = JSON.parse(raw);
+
+      docTabs.forEach((b) => {
+        b.setAttribute('aria-selected', 'false');
+        b.classList.remove(...activeTabCls);
+        b.classList.add(...inactiveTabCls);
+      });
+      btn.setAttribute('aria-selected', 'true');
+      btn.classList.remove(...inactiveTabCls);
+      btn.classList.add(...activeTabCls);
+
+      const fileEl = el('d-report-file');
+      const containerEl = el('d-container');
+      const exitEl = el('d-exit');
+      const catEl = el('d-category');
+      const latEl = el('d-latency');
+      const engEl = el('d-engine');
+      const rawEl = el('d-raw')?.querySelector('code');
+      const cleanEl = el('d-clean')?.querySelector('code');
+      const bm25El = el('d-bm25');
+      const imgEl = el('d-image');
+      const sumEl = el('d-summary');
+      const diagEl = el('d-diagnosis');
+      const remEl = el('d-remediation')?.querySelector('code');
+
+      if (fileEl) fileEl.textContent = data.reportFile;
+      if (containerEl) containerEl.textContent = data.containerName;
+      if (exitEl) exitEl.textContent = `${data.exitCode} (OOM=${data.oomKilled ? 'True' : 'False'})`;
+      if (catEl) catEl.textContent = data.category;
+      if (latEl) latEl.textContent = data.latencyMs;
+      if (engEl) engEl.textContent = data.engine;
+      if (rawEl) rawEl.textContent = data.rawCriLine;
+      if (cleanEl) cleanEl.textContent = data.sanitizedLog;
+      if (bm25El) bm25El.textContent = data.bm25Match;
+      if (imgEl) imgEl.textContent = data.image;
+      if (sumEl) sumEl.textContent = data.rcaSummary;
+      if (diagEl) diagEl.textContent = data.rcaDiagnosis;
+      if (remEl) remEl.textContent = data.remediationCmd;
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.copy-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const text = btn.dataset.copy;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        const prev = btn.textContent;
+        btn.textContent = 'Copied';
+        setTimeout(() => {
+          btn.textContent = prev;
+        }, 1600);
+      } catch {
+        // Ignore clipboard denial
+      }
+    });
+  });
+</script>

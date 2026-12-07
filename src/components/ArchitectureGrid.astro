@@ -1,0 +1,67 @@
+---
+const guarantees = [
+  {
+    spec: '0 root privileges',
+    title: 'Rootless socket native',
+    description:
+      'Connects directly to /run/user/<UID>/podman/podman.sock and deploys cleanly as unprivileged systemd --user Quadlet units.',
+  },
+  {
+    spec: '0.148 ms lookup',
+    title: 'Zero-vector BM25 runbooks',
+    description:
+      'Indexes Markdown troubleshooting SOPs in memory at startup with no embedding model, GPU memory, or external vector store.',
+  },
+  {
+    spec: '~1.0 GB RAM',
+    title: 'Offline 4-bit CPU inference',
+    description:
+      'Runs qwen2.5-coder:1.5b (GGUF Q4_K_M) inside local Ollama so container logs and credentials never leave your host.',
+  },
+  {
+    spec: '4/4 sections valid',
+    title: 'Deterministic fallback guard',
+    description:
+      'Verifies all four required RCA headings and falls back to heuristic plus SOP synthesis whenever Ollama is unreachable or output drifts.',
+  },
+];
+---
+
+<section class="border-b border-rule">
+  <div class="rail-shell rail-tick">
+    <div class="grid grid-cols-1 lg:grid-cols-12">
+      <!-- Left Editorial Column -->
+      <div class="border-b border-rule px-6 py-12 lg:col-span-4 lg:border-r lg:border-b-0 lg:px-10 lg:py-16">
+        <h2 class="text-[28px] font-medium leading-[1.15] tracking-[-0.025em] text-ink sm:text-[32px]">
+          Designed for unprivileged Linux hosts
+        </h2>
+        <p class="mt-4 text-[15px] leading-[1.65] text-ink-secondary">
+          Most incident tools assume cloud LLM APIs, root daemons, or heavy observability stacks. PodRCA ships as a single Python asyncio container that runs beside your workloads on ordinary CPU hardware.
+        </p>
+      </div>
+
+      <!-- Right 2x2 Architectural Hairline Grid -->
+      <div class="grid grid-cols-1 divide-y divide-rule sm:grid-cols-2 sm:divide-y-0 lg:col-span-8">
+        {guarantees.map((item, index) => (
+          <div
+            class:list={[
+              'px-6 py-8 sm:px-8 sm:py-10',
+              index >= 2 ? 'sm:border-t sm:border-rule' : '',
+              index % 2 === 1 ? 'sm:border-l sm:border-rule' : '',
+            ]}
+          >
+            <div class="font-mono text-[13px] font-medium tabular-nums text-accent">
+              {item.spec}
+            </div>
+            <h3 class="mt-3 text-[17px] font-medium tracking-[-0.015em] text-ink">
+              {item.title}
+            </h3>
+            <p class="mt-2 text-[14px] leading-[1.65] text-ink-secondary">
+              {item.description}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,270 @@
+---
+import { incidentCases } from '../data/telemetry';
+
+const initial = incidentCases[0];
+---
+
+<section class="border-b border-rule">
+  <div class="rail-shell px-6 pt-14 pb-16 sm:pt-20 sm:pb-20 lg:px-10 lg:pt-24 lg:pb-24">
+    <!-- Editorial Masthead Split -->
+    <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-12">
+      <div class="lg:col-span-7">
+        <h1 class="text-[38px] font-medium leading-[1.04] tracking-[-0.035em] text-ink sm:text-[52px] lg:text-[60px]">
+          Local incident triage for Rootless Podman
+        </h1>
+      </div>
+
+      <div class="lg:col-span-5">
+        <p class="max-w-[44ch] text-[16px] leading-[1.62] text-ink-secondary">
+          PodRCA listens on the user Podman socket, strips raw CRI log noise, retrieves matching Markdown runbooks with BM25, and writes structured four-section RCA reports locally on your CPU via Ollama.
+        </p>
+
+        <div class="mt-6 flex flex-wrap items-center gap-3">
+          <a href="#install" class="btn-primary">
+            Install daemon
+          </a>
+          <a href="/docs" class="btn-secondary">
+            Read documentation
+          </a>
+        </div>
+
+        <dl class="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-rule pt-4 font-mono text-[12px] text-ink-muted">
+          <div class="flex items-center gap-1.5">
+            <dt class="sr-only">License</dt>
+            <dd>MIT License</dd>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <dt class="sr-only">Runtime</dt>
+            <dd>Python asyncio</dd>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <dt class="sr-only">Privacy</dt>
+            <dd>0 KB sent externally</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+
+    <!-- Live Product Workbench: Recorded PodRCA Daemon Stream + Generated Markdown RCA -->
+    <div class="mt-10 overflow-hidden rounded-[4px] border border-obsidian-rule bg-obsidian text-[#eef0f4] sm:mt-14">
+      <!-- Workbench Top Bar -->
+      <div class="flex flex-col gap-2.5 border-b border-obsidian-rule bg-obsidian-raised px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div
+          class="no-scrollbar flex items-center gap-1.5 overflow-x-auto"
+          role="tablist"
+          aria-label="Recorded PodRCA incident runs"
+        >
+          {incidentCases.map((item, idx) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={idx === 0 ? 'true' : 'false'}
+              data-hero-case={item.id}
+              data-hero-json={JSON.stringify(item)}
+              class:list={[
+                'hero-case-tab min-h-[34px] shrink-0 whitespace-nowrap rounded-[3px] px-3 py-1 font-mono text-[12px] transition-colors duration-150',
+                idx === 0
+                  ? 'bg-[#252a35] text-white'
+                  : 'text-[#8e96a5] hover:bg-[#1e222b] hover:text-[#d5d9e2]',
+              ]}
+            >
+              {item.shortLabel}
+            </button>
+          ))}
+        </div>
+
+        <div
+          id="hero-report-path"
+          class="min-w-0 truncate font-mono text-[11.5px] text-[#8e96a5]"
+        >
+          {initial.reportFile}
+        </div>
+      </div>
+
+      <!-- Workbench Dual Panes -->
+      <div class="grid grid-cols-1 divide-y divide-obsidian-rule lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+        <!-- Left Pane: Daemon Socket Stream & Cgroup Snapshot -->
+        <div class="flex flex-col justify-between p-5 sm:p-6 lg:col-span-5">
+          <div>
+            <div class="flex items-center justify-between border-b border-obsidian-rule pb-3 font-mono text-[11.5px] text-[#8e96a5]">
+              <span>journalctl --user -u podrca</span>
+              <span id="hero-latency-badge" class="tabular-nums text-[#d5d9e2]">
+                {initial.latencySec}
+              </span>
+            </div>
+
+            <!-- Structured Event Metadata -->
+            <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-b border-obsidian-rule pb-4 font-mono text-[12px]">
+              <div>
+                <dt class="text-[11px] text-[#7c8494]">container</dt>
+                <dd id="hero-container" class="mt-0.5 text-white">{initial.containerName}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] text-[#7c8494]">exit_code</dt>
+                <dd id="hero-exit" class="mt-0.5 tabular-nums text-[#ff8773]">
+                  {initial.exitCode} (OOM={initial.oomKilled ? 'True' : 'False'})
+                </dd>
+              </div>
+              <div>
+                <dt class="text-[11px] text-[#7c8494]">memory.max</dt>
+                <dd id="hero-mem" class="mt-0.5 tabular-nums text-[#d5d9e2]">{initial.memoryLimit}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] text-[#7c8494]">generator</dt>
+                <dd id="hero-engine" class="mt-0.5 text-[#d5d9e2]">{initial.engine}</dd>
+              </div>
+            </dl>
+
+            <!-- Daemon Trace Lines -->
+            <div
+              id="hero-trace"
+              class="mt-4 space-y-2 font-mono text-[11.5px] leading-[1.6] text-[#9aa3b2]"
+            >
+              {initial.daemonTrace.map((line) => (
+                <div class="break-words">{line}</div>
+              ))}
+            </div>
+          </div>
+
+          <!-- Payload Reduction Strip -->
+          <div class="mt-6 border-t border-obsidian-rule pt-4 font-mono text-[11.5px]">
+            <div class="flex items-center justify-between text-[#8e96a5]">
+              <span>CRI log payload sanitized</span>
+              <span id="hero-bytes" class="tabular-nums text-white">
+                {initial.rawBytes} B to {initial.cleanBytes} B
+              </span>
+            </div>
+            <div class="mt-2 h-1.5 w-full bg-[#20242d]">
+              <div
+                id="hero-bytes-bar"
+                class="h-full bg-accent transition-[width] duration-200"
+                style={`width: ${Math.round((initial.cleanBytes / initial.rawBytes) * 100)}%`}
+              ></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Pane: Generated 4-Section Markdown Report -->
+        <div class="bg-[#12151b] p-5 sm:p-6 lg:col-span-7">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-obsidian-rule pb-3 font-mono text-[11.5px]">
+            <span class="text-[#d5d9e2]">Generated 4-section Markdown RCA</span>
+            <span id="hero-guard-status" class="text-[#7ee787]">4/4 sections valid</span>
+          </div>
+
+          <div class="mt-4 space-y-4 text-[13.5px]">
+            <div>
+              <div class="font-mono text-[11.5px] text-[#7c8494]">### Incident Summary</div>
+              <p id="hero-rca-summary" class="mt-1 leading-[1.55] text-[#eef0f4]">
+                {initial.rcaSummary}
+              </p>
+            </div>
+
+            <div>
+              <div class="font-mono text-[11.5px] text-[#7c8494]">### Root Cause Analysis (RCA)</div>
+              <p id="hero-rca-diagnosis" class="mt-1 leading-[1.6] text-[#b8c0ce]">
+                {initial.rcaDiagnosis}
+              </p>
+            </div>
+
+            <div>
+              <div class="font-mono text-[11.5px] text-[#7c8494]">### Key Log Evidence</div>
+              <pre
+                id="hero-rca-log"
+                class="mt-1.5 overflow-x-auto rounded-[3px] border border-obsidian-rule bg-obsidian px-3.5 py-2.5 font-mono text-[11.5px] leading-[1.6] text-[#ff8773] whitespace-pre-wrap break-words"
+              ><code>{initial.sanitizedLog}</code></pre>
+            </div>
+
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-mono text-[11.5px] text-[#7c8494]">### Verified Remediation (SOP)</span>
+                <span id="hero-bm25-source" class="font-mono text-[11px] text-[#8e96a5]">
+                  {initial.bm25Match}
+                </span>
+              </div>
+              <pre
+                id="hero-rca-cmd"
+                class="mt-1.5 overflow-x-auto rounded-[3px] border border-obsidian-rule bg-obsidian px-3.5 py-2.5 font-mono text-[11.5px] leading-[1.65] text-[#d5f5e3] whitespace-pre-wrap break-words"
+              ><code>{initial.remediationCmd}</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const heroTabs = document.querySelectorAll<HTMLButtonElement>('[data-hero-case]');
+  const byId = (id: string) => document.getElementById(id);
+
+  heroTabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const raw = btn.dataset.heroJson;
+      if (!raw) return;
+      const item = JSON.parse(raw);
+
+      heroTabs.forEach((tab) => {
+        const active = tab === btn;
+        tab.setAttribute('aria-selected', String(active));
+        tab.classList.toggle('bg-[#252a35]', active);
+        tab.classList.toggle('text-white', active);
+        tab.classList.toggle('text-[#8e96a5]', !active);
+        tab.classList.toggle('hover:bg-[#1e222b]', !active);
+        tab.classList.toggle('hover:text-[#d5d9e2]', !active);
+      });
+
+      const reportPath = byId('hero-report-path');
+      const latencyBadge = byId('hero-latency-badge');
+      const containerEl = byId('hero-container');
+      const exitEl = byId('hero-exit');
+      const memEl = byId('hero-mem');
+      const engineEl = byId('hero-engine');
+      const traceEl = byId('hero-trace');
+      const bytesEl = byId('hero-bytes');
+      const barEl = byId('hero-bytes-bar');
+      const guardEl = byId('hero-guard-status');
+      const summaryEl = byId('hero-rca-summary');
+      const diagEl = byId('hero-rca-diagnosis');
+      const logEl = byId('hero-rca-log')?.querySelector('code');
+      const bm25El = byId('hero-bm25-source');
+      const cmdEl = byId('hero-rca-cmd')?.querySelector('code');
+
+      if (reportPath) reportPath.textContent = item.reportFile;
+      if (latencyBadge) latencyBadge.textContent = item.latencySec;
+      if (containerEl) containerEl.textContent = item.containerName;
+      if (exitEl) exitEl.textContent = `${item.exitCode} (OOM=${item.oomKilled ? 'True' : 'False'})`;
+      if (memEl) memEl.textContent = item.memoryLimit;
+      if (engineEl) engineEl.textContent = item.engine;
+
+      if (traceEl) {
+        traceEl.innerHTML = '';
+        item.daemonTrace.forEach((line: string) => {
+          const row = document.createElement('div');
+          row.className = 'break-words';
+          row.textContent = line;
+          traceEl.appendChild(row);
+        });
+      }
+
+      if (bytesEl) bytesEl.textContent = `${item.rawBytes} B to ${item.cleanBytes} B`;
+      if (barEl) {
+        const pct = Math.max(10, Math.round((item.cleanBytes / item.rawBytes) * 100));
+        barEl.style.width = `${pct}%`;
+      }
+
+      if (guardEl) {
+        guardEl.textContent = item.usedFallback
+          ? 'Fallback guard active (4/4 valid)'
+          : '4/4 sections valid';
+        guardEl.classList.toggle('text-[#f2cc60]', item.usedFallback);
+        guardEl.classList.toggle('text-[#7ee787]', !item.usedFallback);
+      }
+
+      if (summaryEl) summaryEl.textContent = item.rcaSummary;
+      if (diagEl) diagEl.textContent = item.rcaDiagnosis;
+      if (logEl) logEl.textContent = item.sanitizedLog;
+      if (bm25El) bm25El.textContent = item.bm25Match;
+      if (cmdEl) cmdEl.textContent = item.remediationCmd;
+    });
+  });
+</script>
