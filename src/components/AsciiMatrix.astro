@@ -1,0 +1,136 @@
+---
+interface Props {
+  id?: string;
+  tone?: 'light' | 'dark';
+  density?: 'low' | 'subtle';
+  class?: string;
+}
+
+const {
+  id = 'ascii-matrix-bg',
+  tone = 'light',
+  density = 'subtle',
+  class: className = '',
+} = Astro.props;
+---
+
+<div
+  class:list={['pointer-events-none select-none overflow-hidden', className]}
+  aria-hidden="true"
+>
+  <canvas
+    data-ascii-matrix={id}
+    data-tone={tone}
+    data-density={density}
+    class="h-full w-full block"
+  ></canvas>
+</div>
+
+<script>
+  const canvases = document.querySelectorAll<HTMLCanvasElement>('[data-ascii-matrix]');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const glyphs = ['.', ':', '-', '+', '/', '|', '0', '1'];
+
+  canvases.forEach((canvas) => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const tone = canvas.dataset.tone || 'light';
+    const density = canvas.dataset.density || 'subtle';
+    const cell = density === 'low' ? 18 : 15;
+
+    let width = 0;
+    let height = 0;
+    let cols = 0;
+    let rows = 0;
+    let visible = true;
+    let tick = 0;
+    let lastTime = 0;
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = Math.floor(rect.width);
+      height = Math.floor(rect.height);
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cols = Math.ceil(width / cell);
+      rows = Math.ceil(height / cell);
+    };
+
+    const draw = (t: number) => {
+      if (!width || !height) return;
+      ctx.clearRect(0, 0, width, height);
+      ctx.font = `400 10px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const cx = cols * 0.5;
+      const cy = rows * 0.5;
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          // Calm server-rack / matrix harmonic field
+          const h1 = Math.sin(x * 0.24 + y * 0.08 + t * 0.42);
+          const h2 = Math.cos(y * 0.28 - t * 0.26);
+          const h3 = Math.sin((x - cx) * 0.12 + (y - cy) * 0.14 - t * 0.35);
+          const val = (h1 * 0.45 + h2 * 0.3 + h3 * 0.25 + 1) * 0.5;
+
+          const threshold = density === 'low' ? 0.46 : 0.38;
+          if (val < threshold) continue;
+
+          const norm = (val - threshold) / (1 - threshold);
+          const idx = Math.min(glyphs.length - 1, Math.floor(norm * glyphs.length));
+          const ch = glyphs[idx];
+
+          if (tone === 'dark') {
+            if (norm > 0.84) {
+              ctx.fillStyle = 'rgba(200, 62, 29, 0.30)';
+            } else if (norm > 0.55) {
+              ctx.fillStyle = 'rgba(238, 240, 244, 0.14)';
+            } else {
+              ctx.fillStyle = 'rgba(238, 240, 244, 0.06)';
+            }
+          } else {
+            if (norm > 0.85) {
+              ctx.fillStyle = 'rgba(200, 62, 29, 0.28)';
+            } else if (norm > 0.52) {
+              ctx.fillStyle = 'rgba(13, 15, 18, 0.17)';
+            } else {
+              ctx.fillStyle = 'rgba(13, 15, 18, 0.08)';
+            }
+          }
+
+          ctx.fillText(ch, x * cell + cell * 0.5, y * cell + cell * 0.5);
+        }
+      }
+    };
+
+    resize();
+    draw(0);
+
+    const ro = new ResizeObserver(() => {
+      resize();
+      draw(tick);
+    });
+    ro.observe(canvas);
+
+    if (reducedMotion) return;
+
+    const io = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+    });
+    io.observe(canvas);
+
+    const step = (now: number) => {
+      requestAnimationFrame(step);
+      if (!visible || now - lastTime < 130) return;
+      lastTime = now;
+      tick += 0.085;
+      draw(tick);
+    };
+    requestAnimationFrame(step);
+  });
+</script>

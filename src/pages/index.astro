@@ -28,10 +28,11 @@ import Footer from '../components/Footer.astro';
       if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
-        const prev = btn.textContent;
-        btn.textContent = 'Copied';
+        const label = btn.querySelector('span') || btn;
+        const prev = label.textContent;
+        label.textContent = 'Copied';
         setTimeout(() => {
-          btn.textContent = prev;
+          label.textContent = prev;
         }, 1600);
       } catch {
         // Ignore clipboard denial

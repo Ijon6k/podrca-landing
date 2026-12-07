@@ -1,190 +1,384 @@
 ---
-import { incidentCases } from '../data/telemetry';
-
-const initial = incidentCases[0];
+import PhosphorIcon from './PhosphorIcon.astro';
+import AsciiMatrix from './AsciiMatrix.astro';
 ---
 
-<section class="border-b border-rule">
-  <div class="rail-shell px-6 pt-14 pb-16 sm:pt-20 sm:pb-20 lg:px-10 lg:pt-24 lg:pb-24">
-    <!-- Editorial Masthead Split -->
-    <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-12">
+<section class="relative overflow-hidden border-b border-rule">
+  <div class="rail-shell relative px-6 pt-12 pb-16 sm:pt-16 sm:pb-20 lg:px-10 lg:pt-20 lg:pb-24">
+    <!-- Minimalist Editorial Masthead -->
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-end lg:gap-10">
       <div class="lg:col-span-7">
-        <h1 class="text-[38px] font-medium leading-[1.04] tracking-[-0.035em] text-ink sm:text-[52px] lg:text-[60px]">
+        <h1 class="text-[38px] font-medium leading-[1.04] tracking-[-0.035em] text-ink sm:text-[52px] lg:text-[58px]">
           Local incident triage for Rootless Podman
         </h1>
       </div>
 
       <div class="lg:col-span-5">
-        <p class="max-w-[44ch] text-[16px] leading-[1.62] text-ink-secondary">
-          PodRCA listens on the user Podman socket, strips raw CRI log noise, retrieves matching Markdown runbooks with BM25, and writes structured four-section RCA reports locally on your CPU via Ollama.
+        <p class="max-w-[40ch] text-[15.5px] leading-[1.6] text-ink-secondary">
+          Catches container crashes on the user socket, matches local runbooks via BM25, and writes verified RCA reports on your CPU.
         </p>
 
-        <div class="mt-6 flex flex-wrap items-center gap-3">
+        <div class="mt-5 flex flex-wrap items-center gap-3">
           <a href="#install" class="btn-primary">
-            Install daemon
+            <PhosphorIcon name="terminal-window" class="h-4 w-4" />
+            <span>Install daemon</span>
           </a>
-          <a href="/docs" class="btn-secondary">
-            Read documentation
+          <a href="#how-it-works" class="btn-secondary">
+            <PhosphorIcon name="file-md" class="h-4 w-4 text-ink-secondary" />
+            <span>Inspect sample report</span>
           </a>
         </div>
-
-        <dl class="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-rule pt-4 font-mono text-[12px] text-ink-muted">
-          <div class="flex items-center gap-1.5">
-            <dt class="sr-only">License</dt>
-            <dd>MIT License</dd>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <dt class="sr-only">Runtime</dt>
-            <dd>Python asyncio</dd>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <dt class="sr-only">Privacy</dt>
-            <dd>0 KB sent externally</dd>
-          </div>
-        </dl>
       </div>
     </div>
 
-    <!-- Live Product Workbench: Recorded PodRCA Daemon Stream + Generated Markdown RCA -->
-    <div class="mt-10 overflow-hidden rounded-[4px] border border-obsidian-rule bg-obsidian text-[#eef0f4] sm:mt-14">
-      <!-- Workbench Top Bar -->
-      <div class="flex flex-col gap-2.5 border-b border-obsidian-rule bg-obsidian-raised px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-        <div
-          class="no-scrollbar flex items-center gap-1.5 overflow-x-auto"
-          role="tablist"
-          aria-label="Recorded PodRCA incident runs"
-        >
-          {incidentCases.map((item, idx) => (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={idx === 0 ? 'true' : 'false'}
-              data-hero-case={item.id}
-              data-hero-json={JSON.stringify(item)}
-              class:list={[
-                'hero-case-tab min-h-[34px] shrink-0 whitespace-nowrap rounded-[3px] px-3 py-1 font-mono text-[12px] transition-colors duration-150',
-                idx === 0
-                  ? 'bg-[#252a35] text-white'
-                  : 'text-[#8e96a5] hover:bg-[#1e222b] hover:text-[#d5d9e2]',
-              ]}
-            >
-              {item.shortLabel}
-            </button>
-          ))}
+    <!-- Illustrative Glowing Data-Flow Architecture Canvas -->
+    <div class="relative mt-10 overflow-hidden rounded-[4px] border border-rule bg-surface-subtle sm:mt-14">
+      <!-- Subtle, edge-masked ASCII server telemetry matrix backdrop -->
+      <AsciiMatrix
+        id="hero-matrix"
+        tone="light"
+        density="subtle"
+        class="ascii-mask-radial absolute inset-0 opacity-90"
+      />
+
+      <!-- Top Canvas Instrument Strip -->
+      <div class="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-ground/85 px-4 py-2.5 backdrop-blur-xs sm:px-6">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-[11.5px] text-ink-secondary">
+          <span class="inline-flex items-center gap-1.5">
+            <PhosphorIcon name="lock-simple" class="h-3.5 w-3.5 text-ink-muted" />
+            <span>Rootless socket</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <PhosphorIcon name="cpu" class="h-3.5 w-3.5 text-ink-muted" />
+            <span>Ollama 1.5B CPU</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <PhosphorIcon name="shield-check" class="h-3.5 w-3.5 text-accent" />
+            <span>0 KB sent externally</span>
+          </span>
         </div>
 
-        <div
-          id="hero-report-path"
-          class="min-w-0 truncate font-mono text-[11.5px] text-[#8e96a5]"
-        >
-          {initial.reportFile}
+        <span class="font-mono text-[11.5px] tabular-nums text-ink-muted">
+          12.74s mean triage
+        </span>
+      </div>
+
+      <!-- Desktop Interactive Circuit Flow Diagram (lg+) -->
+      <div class="relative z-10 hidden px-6 py-10 lg:block xl:px-10 xl:py-12">
+        <div class="relative grid grid-cols-12 items-center">
+          <!-- Glowing SVG Bezier Flow Beams Layer -->
+          <svg
+            class="pointer-events-none absolute inset-0 h-full w-full"
+            viewBox="0 0 1000 320"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <filter id="beam-glow-accent" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="3.2" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <filter id="beam-glow-clean" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="3.2" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <linearGradient id="grad-in" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#c83e1d" stop-opacity="0.15" />
+                <stop offset="50%" stop-color="#e85935" stop-opacity="1" />
+                <stop offset="100%" stop-color="#ff8a6b" stop-opacity="0.95" />
+              </linearGradient>
+              <linearGradient id="grad-out" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#c83e1d" stop-opacity="0.4" />
+                <stop offset="55%" stop-color="#16a34a" stop-opacity="0.95" />
+                <stop offset="100%" stop-color="#22c55e" stop-opacity="1" />
+              </linearGradient>
+            </defs>
+
+            <!-- Base Structural Tracks: Left Inputs (x=250) -> Center Engine (x=417) -->
+            <path
+              d="M 250 58 C 334 58, 334 160, 417 160"
+              fill="none"
+              stroke="#d5dae3"
+              stroke-width="1.25"
+            />
+            <path
+              d="M 250 160 L 417 160"
+              fill="none"
+              stroke="#d5dae3"
+              stroke-width="1.25"
+            />
+            <path
+              d="M 250 262 C 334 262, 334 160, 417 160"
+              fill="none"
+              stroke="#d5dae3"
+              stroke-width="1.25"
+            />
+
+            <!-- Base Structural Track: Center Engine (x=583) -> Verified Output Report (x=667) -->
+            <path
+              d="M 583 160 L 667 160"
+              fill="none"
+              stroke="#d5dae3"
+              stroke-width="1.5"
+            />
+
+            <!-- Animated Glowing Input Beams -->
+            <path
+              d="M 250 58 C 334 58, 334 160, 417 160"
+              fill="none"
+              stroke="url(#grad-in)"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              filter="url(#beam-glow-accent)"
+              class="flow-beam-in flow-beam-delay-1"
+            />
+            <path
+              d="M 250 160 L 417 160"
+              fill="none"
+              stroke="url(#grad-in)"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              filter="url(#beam-glow-accent)"
+              class="flow-beam-in flow-beam-delay-2"
+            />
+            <path
+              d="M 250 262 C 334 262, 334 160, 417 160"
+              fill="none"
+              stroke="url(#grad-in)"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              filter="url(#beam-glow-accent)"
+              class="flow-beam-in flow-beam-delay-3"
+            />
+
+            <!-- Animated Glowing Output Beam (Clean Report Generation) -->
+            <path
+              d="M 583 160 L 667 160"
+              fill="none"
+              stroke="url(#grad-out)"
+              stroke-width="2.8"
+              stroke-linecap="round"
+              filter="url(#beam-glow-clean)"
+              class="flow-beam-out"
+            />
+
+            <!-- Connection Anchor Ports flush on card edges -->
+            <circle cx="250" cy="58" r="3.2" fill="#c83e1d" />
+            <circle cx="250" cy="160" r="3.2" fill="#0d0f12" />
+            <circle cx="250" cy="262" r="3.2" fill="#0d0f12" />
+            <circle cx="417" cy="160" r="3.5" fill="#c83e1d" />
+            <circle cx="583" cy="160" r="3.5" fill="#16a34a" />
+            <circle cx="667" cy="160" r="3.5" fill="#16a34a" />
+          </svg>
+
+          <!-- Left Column: 3 Input Signal Nodes -->
+          <div class="relative z-10 col-span-3 space-y-5">
+            <div class="flow-node rounded-[4px] border border-rule bg-ground px-4 py-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="inline-flex items-center gap-2 text-[13px] font-medium text-ink">
+                  <PhosphorIcon name="plugs-connected" class="h-4 w-4 text-accent" />
+                  <span>Podman Socket</span>
+                </div>
+                <span class="font-mono text-[10.5px] font-medium text-accent">exit 137</span>
+              </div>
+              <div class="mt-1.5 truncate font-mono text-[11px] text-ink-muted">
+                worker-img-1648 died
+              </div>
+            </div>
+
+            <div class="flow-node rounded-[4px] border border-rule bg-ground px-4 py-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="inline-flex items-center gap-2 text-[13px] font-medium text-ink">
+                  <PhosphorIcon name="funnel-simple" class="h-4 w-4 text-ink-secondary" />
+                  <span>CRI Log Stream</span>
+                </div>
+                <span class="font-mono text-[10.5px] tabular-nums text-ink-muted">-58.5%</span>
+              </div>
+              <div class="mt-1.5 truncate font-mono text-[11px] text-ink-muted">
+                MemoryError sanitized
+              </div>
+            </div>
+
+            <div class="flow-node rounded-[4px] border border-rule bg-ground px-4 py-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="inline-flex items-center gap-2 text-[13px] font-medium text-ink">
+                  <PhosphorIcon name="book-open-text" class="h-4 w-4 text-ink-secondary" />
+                  <span>Local Runbooks</span>
+                </div>
+                <span class="font-mono text-[10.5px] tabular-nums text-ink-muted">0.15 ms</span>
+              </div>
+              <div class="mt-1.5 truncate font-mono text-[11px] text-ink-muted">
+                BM25 top-2 SOP match
+              </div>
+            </div>
+          </div>
+
+          <!-- Spacer for Input Beams -->
+          <div class="col-span-2" aria-hidden="true"></div>
+
+          <!-- Center Column: PodRCA Processing Core -->
+          <div class="relative z-10 col-span-2">
+            <div class="core-glow rounded-[4px] border border-obsidian-rule bg-obsidian p-4 text-center text-[#eef0f4]">
+              <div class="mx-auto flex h-10 w-10 items-center justify-center rounded-[3px] border border-obsidian-rule bg-obsidian-raised text-accent">
+                <PhosphorIcon name="cpu" class="h-5 w-5" />
+              </div>
+              <div class="mt-3 text-[14px] font-medium tracking-[-0.01em] text-white">
+                PodRCA Engine
+              </div>
+              <div class="mt-1 font-mono text-[10.5px] text-[#8e96a5]">
+                qwen2.5-coder:1.5b
+              </div>
+              <div class="mt-3.5 space-y-1.5 border-t border-obsidian-rule pt-3 font-mono text-[10.5px] text-[#b8c0ce]">
+                <div class="flex items-center justify-between">
+                  <span class="text-[#7c8494]">RAG</span>
+                  <span>BM25 local</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-[#7c8494]">Guard</span>
+                  <span class="text-[#7ee787]">4-section</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Spacer for Output Beam -->
+          <div class="col-span-1" aria-hidden="true"></div>
+
+          <!-- Right Column: Clean Stylized Output Report Card -->
+          <div class="relative z-10 col-span-4">
+            <div class="flow-node overflow-hidden rounded-[4px] border border-rule-strong bg-ground shadow-[0_8px_24px_-12px_rgba(13,15,18,0.12)]">
+              <div class="flex items-center justify-between border-b border-rule bg-surface px-4 py-2.5">
+                <div class="inline-flex items-center gap-2 font-mono text-[11.5px] font-medium text-ink">
+                  <PhosphorIcon name="file-md" class="h-4 w-4 text-ink-secondary" />
+                  <span>worker-img-1648.md</span>
+                </div>
+                <span class="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#15803d]">
+                  <PhosphorIcon name="check-circle" class="h-3.5 w-3.5" />
+                  <span>4/4 valid</span>
+                </span>
+              </div>
+
+              <div class="divide-y divide-rule px-4 py-1 text-[12.5px]">
+                <div class="flex items-center justify-between py-2.5">
+                  <span class="font-mono text-[11px] text-ink-muted">Summary</span>
+                  <span class="font-mono text-[11.5px] font-medium text-accent">OOM (exit 137)</span>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-2.5">
+                  <span class="font-mono text-[11px] text-ink-muted">Root cause</span>
+                  <span class="truncate text-right text-ink">cgroup memory.max (24 MB)</span>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-2.5">
+                  <span class="font-mono text-[11px] text-ink-muted">Evidence</span>
+                  <span class="truncate font-mono text-[11px] text-ink-secondary">MemoryError: allocate</span>
+                </div>
+                <div class="py-2.5">
+                  <div class="font-mono text-[11px] text-ink-muted">Verified remediation</div>
+                  <div class="mt-1.5 rounded-[3px] bg-obsidian px-2.5 py-1.5 font-mono text-[11px] text-[#d5f5e3]">
+                    podman run -m 512m ...
+                  </div>
+                </div>
+              </div>
+
+              <div class="border-t border-rule bg-surface-subtle px-4 py-2 text-right">
+                <a
+                  href="#how-it-works"
+                  class="font-mono text-[11.5px] font-medium text-accent hover:text-accent-hover"
+                >
+                  Open full Raw &amp; Preview report
+                </a>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Workbench Dual Panes -->
-      <div class="grid grid-cols-1 divide-y divide-obsidian-rule lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-        <!-- Left Pane: Daemon Socket Stream & Cgroup Snapshot -->
-        <div class="flex flex-col justify-between p-5 sm:p-6 lg:col-span-5">
-          <div>
-            <div class="flex items-center justify-between border-b border-obsidian-rule pb-3 font-mono text-[11.5px] text-[#8e96a5]">
-              <span>journalctl --user -u podrca</span>
-              <span id="hero-latency-badge" class="tabular-nums text-[#d5d9e2]">
-                {initial.latencySec}
+      <!-- Mobile / Tablet Vertical Circuit Flow (< lg) -->
+      <div class="relative z-10 space-y-3 p-5 lg:hidden">
+        <!-- Mobile Input Trio -->
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div class="rounded-[4px] border border-rule bg-ground px-3.5 py-3">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-ink">
+                <PhosphorIcon name="plugs-connected" class="h-4 w-4 text-accent" />
+                <span>Podman Socket</span>
               </span>
+              <span class="font-mono text-[10.5px] text-accent">exit 137</span>
             </div>
-
-            <!-- Structured Event Metadata -->
-            <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-b border-obsidian-rule pb-4 font-mono text-[12px]">
-              <div>
-                <dt class="text-[11px] text-[#7c8494]">container</dt>
-                <dd id="hero-container" class="mt-0.5 text-white">{initial.containerName}</dd>
-              </div>
-              <div>
-                <dt class="text-[11px] text-[#7c8494]">exit_code</dt>
-                <dd id="hero-exit" class="mt-0.5 tabular-nums text-[#ff8773]">
-                  {initial.exitCode} (OOM={initial.oomKilled ? 'True' : 'False'})
-                </dd>
-              </div>
-              <div>
-                <dt class="text-[11px] text-[#7c8494]">memory.max</dt>
-                <dd id="hero-mem" class="mt-0.5 tabular-nums text-[#d5d9e2]">{initial.memoryLimit}</dd>
-              </div>
-              <div>
-                <dt class="text-[11px] text-[#7c8494]">generator</dt>
-                <dd id="hero-engine" class="mt-0.5 text-[#d5d9e2]">{initial.engine}</dd>
-              </div>
-            </dl>
-
-            <!-- Daemon Trace Lines -->
-            <div
-              id="hero-trace"
-              class="mt-4 space-y-2 font-mono text-[11.5px] leading-[1.6] text-[#9aa3b2]"
-            >
-              {initial.daemonTrace.map((line) => (
-                <div class="break-words">{line}</div>
-              ))}
-            </div>
+            <div class="mt-1 font-mono text-[11px] text-ink-muted">worker-img-1648 died</div>
           </div>
 
-          <!-- Payload Reduction Strip -->
-          <div class="mt-6 border-t border-obsidian-rule pt-4 font-mono text-[11.5px]">
-            <div class="flex items-center justify-between text-[#8e96a5]">
-              <span>CRI log payload sanitized</span>
-              <span id="hero-bytes" class="tabular-nums text-white">
-                {initial.rawBytes} B to {initial.cleanBytes} B
+          <div class="rounded-[4px] border border-rule bg-ground px-3.5 py-3">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-ink">
+                <PhosphorIcon name="funnel-simple" class="h-4 w-4 text-ink-secondary" />
+                <span>CRI Logs</span>
               </span>
+              <span class="font-mono text-[10.5px] text-ink-muted">-58.5%</span>
             </div>
-            <div class="mt-2 h-1.5 w-full bg-[#20242d]">
-              <div
-                id="hero-bytes-bar"
-                class="h-full bg-accent transition-[width] duration-200"
-                style={`width: ${Math.round((initial.cleanBytes / initial.rawBytes) * 100)}%`}
-              ></div>
+            <div class="mt-1 font-mono text-[11px] text-ink-muted">MemoryError sanitized</div>
+          </div>
+
+          <div class="rounded-[4px] border border-rule bg-ground px-3.5 py-3">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-ink">
+                <PhosphorIcon name="book-open-text" class="h-4 w-4 text-ink-secondary" />
+                <span>Local SOPs</span>
+              </span>
+              <span class="font-mono text-[10.5px] text-ink-muted">0.15 ms</span>
             </div>
+            <div class="mt-1 font-mono text-[11px] text-ink-muted">BM25 top-2 match</div>
           </div>
         </div>
 
-        <!-- Right Pane: Generated 4-Section Markdown Report -->
-        <div class="bg-[#12151b] p-5 sm:p-6 lg:col-span-7">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-obsidian-rule pb-3 font-mono text-[11.5px]">
-            <span class="text-[#d5d9e2]">Generated 4-section Markdown RCA</span>
-            <span id="hero-guard-status" class="text-[#7ee787]">4/4 sections valid</span>
+        <!-- Vertical Glowing Flow Connector -->
+        <div class="flex justify-center" aria-hidden="true">
+          <div class="relative h-7 w-[2px] overflow-hidden bg-rule-strong">
+            <div class="absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-transparent via-accent to-transparent"></div>
           </div>
+        </div>
 
-          <div class="mt-4 space-y-4 text-[13.5px]">
-            <div>
-              <div class="font-mono text-[11.5px] text-[#7c8494]">### Incident Summary</div>
-              <p id="hero-rca-summary" class="mt-1 leading-[1.55] text-[#eef0f4]">
-                {initial.rcaSummary}
-              </p>
+        <!-- Mobile Center Core -->
+        <div class="core-glow flex items-center justify-between rounded-[4px] border border-obsidian-rule bg-obsidian px-4 py-3.5 text-white">
+          <div class="flex items-center gap-3">
+            <div class="flex h-9 w-9 items-center justify-center rounded-[3px] border border-obsidian-rule bg-obsidian-raised text-accent">
+              <PhosphorIcon name="cpu" class="h-4 w-4" />
             </div>
-
             <div>
-              <div class="font-mono text-[11.5px] text-[#7c8494]">### Root Cause Analysis (RCA)</div>
-              <p id="hero-rca-diagnosis" class="mt-1 leading-[1.6] text-[#b8c0ce]">
-                {initial.rcaDiagnosis}
-              </p>
+              <div class="text-[13.5px] font-medium">PodRCA Engine</div>
+              <div class="font-mono text-[11px] text-[#8e96a5]">qwen2.5-coder:1.5b (CPU)</div>
             </div>
+          </div>
+          <span class="font-mono text-[11px] text-[#7ee787]">4-section guard</span>
+        </div>
 
-            <div>
-              <div class="font-mono text-[11.5px] text-[#7c8494]">### Key Log Evidence</div>
-              <pre
-                id="hero-rca-log"
-                class="mt-1.5 overflow-x-auto rounded-[3px] border border-obsidian-rule bg-obsidian px-3.5 py-2.5 font-mono text-[11.5px] leading-[1.6] text-[#ff8773] whitespace-pre-wrap break-words"
-              ><code>{initial.sanitizedLog}</code></pre>
+        <!-- Vertical Glowing Flow Connector -->
+        <div class="flex justify-center" aria-hidden="true">
+          <div class="relative h-7 w-[2px] overflow-hidden bg-rule-strong">
+            <div class="absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-transparent via-[#16a34a] to-transparent"></div>
+          </div>
+        </div>
+
+        <!-- Mobile Output Artifact -->
+        <div class="overflow-hidden rounded-[4px] border border-rule-strong bg-ground">
+          <div class="flex items-center justify-between border-b border-rule bg-surface px-3.5 py-2.5">
+            <span class="inline-flex items-center gap-1.5 font-mono text-[11.5px] font-medium text-ink">
+              <PhosphorIcon name="file-md" class="h-4 w-4 text-ink-secondary" />
+              <span>worker-img-1648.md</span>
+            </span>
+            <span class="font-mono text-[11px] font-medium text-[#15803d]">4/4 valid</span>
+          </div>
+          <div class="p-3.5">
+            <div class="text-[12.5px] text-ink-secondary">
+              OOMKilled at 24.0 MB cgroup limit. Verified remediation command ready.
             </div>
-
-            <div>
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-mono text-[11.5px] text-[#7c8494]">### Verified Remediation (SOP)</span>
-                <span id="hero-bm25-source" class="font-mono text-[11px] text-[#8e96a5]">
-                  {initial.bm25Match}
-                </span>
-              </div>
-              <pre
-                id="hero-rca-cmd"
-                class="mt-1.5 overflow-x-auto rounded-[3px] border border-obsidian-rule bg-obsidian px-3.5 py-2.5 font-mono text-[11.5px] leading-[1.65] text-[#d5f5e3] whitespace-pre-wrap break-words"
-              ><code>{initial.remediationCmd}</code></pre>
+            <div class="mt-2 rounded-[3px] bg-obsidian px-3 py-2 font-mono text-[11px] text-[#d5f5e3]">
+              podman run -d --name worker-img-1648 -m 512m ...
             </div>
           </div>
         </div>
@@ -192,79 +386,3 @@ const initial = incidentCases[0];
     </div>
   </div>
 </section>
-
-<script>
-  const heroTabs = document.querySelectorAll<HTMLButtonElement>('[data-hero-case]');
-  const byId = (id: string) => document.getElementById(id);
-
-  heroTabs.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const raw = btn.dataset.heroJson;
-      if (!raw) return;
-      const item = JSON.parse(raw);
-
-      heroTabs.forEach((tab) => {
-        const active = tab === btn;
-        tab.setAttribute('aria-selected', String(active));
-        tab.classList.toggle('bg-[#252a35]', active);
-        tab.classList.toggle('text-white', active);
-        tab.classList.toggle('text-[#8e96a5]', !active);
-        tab.classList.toggle('hover:bg-[#1e222b]', !active);
-        tab.classList.toggle('hover:text-[#d5d9e2]', !active);
-      });
-
-      const reportPath = byId('hero-report-path');
-      const latencyBadge = byId('hero-latency-badge');
-      const containerEl = byId('hero-container');
-      const exitEl = byId('hero-exit');
-      const memEl = byId('hero-mem');
-      const engineEl = byId('hero-engine');
-      const traceEl = byId('hero-trace');
-      const bytesEl = byId('hero-bytes');
-      const barEl = byId('hero-bytes-bar');
-      const guardEl = byId('hero-guard-status');
-      const summaryEl = byId('hero-rca-summary');
-      const diagEl = byId('hero-rca-diagnosis');
-      const logEl = byId('hero-rca-log')?.querySelector('code');
-      const bm25El = byId('hero-bm25-source');
-      const cmdEl = byId('hero-rca-cmd')?.querySelector('code');
-
-      if (reportPath) reportPath.textContent = item.reportFile;
-      if (latencyBadge) latencyBadge.textContent = item.latencySec;
-      if (containerEl) containerEl.textContent = item.containerName;
-      if (exitEl) exitEl.textContent = `${item.exitCode} (OOM=${item.oomKilled ? 'True' : 'False'})`;
-      if (memEl) memEl.textContent = item.memoryLimit;
-      if (engineEl) engineEl.textContent = item.engine;
-
-      if (traceEl) {
-        traceEl.innerHTML = '';
-        item.daemonTrace.forEach((line: string) => {
-          const row = document.createElement('div');
-          row.className = 'break-words';
-          row.textContent = line;
-          traceEl.appendChild(row);
-        });
-      }
-
-      if (bytesEl) bytesEl.textContent = `${item.rawBytes} B to ${item.cleanBytes} B`;
-      if (barEl) {
-        const pct = Math.max(10, Math.round((item.cleanBytes / item.rawBytes) * 100));
-        barEl.style.width = `${pct}%`;
-      }
-
-      if (guardEl) {
-        guardEl.textContent = item.usedFallback
-          ? 'Fallback guard active (4/4 valid)'
-          : '4/4 sections valid';
-        guardEl.classList.toggle('text-[#f2cc60]', item.usedFallback);
-        guardEl.classList.toggle('text-[#7ee787]', !item.usedFallback);
-      }
-
-      if (summaryEl) summaryEl.textContent = item.rcaSummary;
-      if (diagEl) diagEl.textContent = item.rcaDiagnosis;
-      if (logEl) logEl.textContent = item.sanitizedLog;
-      if (bm25El) bm25El.textContent = item.bm25Match;
-      if (cmdEl) cmdEl.textContent = item.remediationCmd;
-    });
-  });
-</script>

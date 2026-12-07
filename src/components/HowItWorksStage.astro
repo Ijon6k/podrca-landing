@@ -1,34 +1,47 @@
 ---
+import PhosphorIcon from './PhosphorIcon.astro';
+import { incidentCases } from '../data/telemetry';
+
 const stages = [
   {
     id: 'socket',
+    icon: 'plugs-connected',
+    label: 'Socket listener',
     module: 'src/socket_listener.py',
     title: 'Catch non-zero exits on the user socket',
     summary:
-      'Listens asynchronously for Podman die/died events over /run/user/<UID>/podman/podman.sock and fetches cgroup v2 limits plus the last 50 log lines in parallel.',
+      'Subscribes asynchronously to Podman die/died events over /run/user/<UID>/podman/podman.sock and fetches cgroup v2 limits plus the last 50 log lines concurrently.',
   },
   {
     id: 'sanitize',
+    icon: 'funnel-simple',
+    label: 'Log sanitizer',
     module: 'src/log_parser.py',
     title: 'Strip CRI noise and classify failure mode',
     summary:
-      'Decodes 8-byte Podman multiplexed stream frames, removes nanosecond timestamps, ANSI escapes, and long hex hashes before running a 5-class heuristic classifier.',
+      'Decodes 8-byte multiplexed Podman stream frames, removes nanosecond CRI timestamps, ANSI escapes, and hex hashes before 5-class heuristic classification.',
   },
   {
     id: 'rag',
+    icon: 'magnifying-glass',
+    label: 'BM25 runbooks',
     module: 'src/lexical_rag.py',
-    title: 'Retrieve local Markdown SOPs with BM25',
+    title: 'Retrieve local Markdown SOPs in 0.15 ms',
     summary:
-      'Scores every ## section inside config/knowledge_base/*.md using Okapi BM25 and injects the top two runbook chunks bounded to 200 words.',
+      'Indexes all ## headings inside config/knowledge_base/*.md in memory using Okapi BM25 and injects the top two runbook chunks bounded to 200 words.',
   },
   {
     id: 'inference',
+    icon: 'cpu',
+    label: 'Ollama + Guard',
     module: 'src/ai_client.py',
     title: 'Draft RCA locally with a 4-section guard',
     summary:
-      'Prompts local Ollama at temperature 0.1, strips <think> blocks, checks all four Markdown headings, and falls back deterministically if Ollama is down.',
+      'Prompts local Ollama at temperature 0.1, strips <think> tags, validates all four headings, and falls back deterministically when Ollama is offline.',
   },
 ];
+
+const first = incidentCases[0];
 ---
 
 <section id="how-it-works" class="border-b border-rule">
@@ -42,16 +55,15 @@ const stages = [
       </div>
       <div class="lg:col-span-5">
         <p class="text-[15px] leading-[1.6] text-ink-secondary">
-          Select a stage below to inspect the exact module boundary, data transformation, and safeguards inside the PodRCA pipeline.
+          Walk through each stage of the pipeline, then inspect recorded incident reports in formatted preview or raw Markdown.
         </p>
       </div>
     </div>
 
-    <!-- Interactive Architectural Split -->
-    <div class="grid grid-cols-1 lg:grid-cols-12">
-      <!-- Left: Flush Selectable Module Rows -->
+    <!-- Animated Glowing Pipeline Selector Bar -->
+    <div class="border-b border-rule bg-surface-subtle px-6 py-6 lg:px-10">
       <div
-        class="divide-y divide-rule border-b border-rule lg:col-span-5 lg:border-r lg:border-b-0"
+        class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
         role="tablist"
         aria-label="PodRCA pipeline stages"
       >
@@ -62,207 +74,390 @@ const stages = [
             aria-selected={idx === 0 ? 'true' : 'false'}
             data-stage-tab={stage.id}
             class:list={[
-              'stage-tab block w-full px-6 py-6 text-left transition-colors duration-150 lg:px-8',
-              idx === 0 ? 'bg-surface' : 'bg-ground hover:bg-surface-subtle',
+              'stage-tab relative flex flex-col justify-between rounded-[4px] border px-4 py-3.5 text-left transition-colors duration-150',
+              idx === 0
+                ? 'border-ink bg-ground shadow-[0_4px_14px_-8px_rgba(13,15,18,0.16)]'
+                : 'border-rule bg-ground/70 hover:border-rule-strong hover:bg-ground',
             ]}
           >
-            <div
-              class:list={[
-                'stage-mod font-mono text-[12px] transition-colors duration-150',
-                idx === 0 ? 'text-accent font-medium' : 'text-ink-muted',
-              ]}
-            >
-              {stage.module}
+            <div class="flex items-center justify-between gap-2">
+              <span
+                class:list={[
+                  'stage-icon inline-flex h-7 w-7 items-center justify-center rounded-[3px] border transition-colors duration-150',
+                  idx === 0
+                    ? 'border-accent/30 bg-accent-wash text-accent'
+                    : 'border-rule bg-surface text-ink-secondary',
+                ]}
+              >
+                <PhosphorIcon name={stage.icon} class="h-4 w-4" />
+              </span>
+              <span
+                class:list={[
+                  'stage-mod font-mono text-[11px] transition-colors duration-150',
+                  idx === 0 ? 'font-medium text-accent' : 'text-ink-muted',
+                ]}
+              >
+                {stage.module.replace('src/', '')}
+              </span>
             </div>
-            <div class="mt-2 text-[16px] font-medium tracking-[-0.015em] text-ink">
-              {stage.title}
+
+            <div class="mt-3 text-[14.5px] font-medium tracking-[-0.01em] text-ink">
+              {stage.label}
             </div>
-            <p class="mt-2 text-[13.5px] leading-[1.6] text-ink-secondary">
-              {stage.summary}
-            </p>
+
+            <!-- Subtle glowing progress track on active stage -->
+            <div class="mt-3 h-[2px] w-full overflow-hidden bg-rule">
+              <div
+                class:list={[
+                  'stage-beam h-full w-1/3 bg-gradient-to-r from-transparent via-accent to-transparent',
+                  idx === 0 ? 'flow-rail-spark opacity-100' : 'opacity-0',
+                ]}
+              ></div>
+            </div>
           </button>
         ))}
       </div>
 
-      <!-- Right: Stage Blueprint & Concrete Data Inspector -->
-      <div class="bg-surface-subtle p-6 sm:p-10 lg:col-span-7">
-        <!-- Panel 1: Socket Listener & Deduplication -->
-        <div data-stage-panel="socket" class="block space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3 font-mono text-[12px]">
-            <span class="text-ink">/run/user/1000/podman/podman.sock</span>
-            <span class="text-accent">asyncio.gather + 15s cooldown</span>
+      <!-- Active Stage Compact Technical Detail -->
+      <div class="mt-5 rounded-[4px] border border-rule bg-ground p-5 sm:p-6">
+        <!-- Stage 1 -->
+        <div data-stage-panel="socket" class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
+          <div class="lg:col-span-5">
+            <div class="font-mono text-[12px] text-accent">src/socket_listener.py</div>
+            <h3 class="mt-1.5 text-[18px] font-medium tracking-[-0.015em] text-ink">
+              Catch non-zero exits on the user socket
+            </h3>
+            <p class="mt-2 text-[14px] leading-[1.6] text-ink-secondary">
+              Streams container <code class="font-mono text-[12.5px] text-ink">die</code> events from <code class="font-mono text-[12.5px] text-ink">/run/user/&lt;UID&gt;/podman/podman.sock</code> into an <code class="font-mono text-[12.5px] text-ink">asyncio.Queue</code> with a 15-second crash-loop cooldown and 5-minute cascade history.
+            </p>
           </div>
-
-          <div class="overflow-x-auto border border-rule bg-ground">
+          <div class="overflow-x-auto border border-rule lg:col-span-7">
             <table class="w-full border-collapse text-left font-mono text-[12px]">
               <thead>
                 <tr class="border-b border-rule bg-surface text-[11px] text-ink-muted">
-                  <th class="px-4 py-2.5 font-medium">Container</th>
-                  <th class="px-4 py-2.5 font-medium">Image</th>
-                  <th class="px-4 py-2.5 font-medium">Memory</th>
-                  <th class="px-4 py-2.5 font-medium">Event</th>
+                  <th class="px-3.5 py-2 font-medium">Container</th>
+                  <th class="px-3.5 py-2 font-medium">Memory limit</th>
+                  <th class="px-3.5 py-2 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-rule tabular-nums">
                 <tr>
-                  <td class="px-4 py-3 text-ink">edge-proxy</td>
-                  <td class="px-4 py-3 text-ink-secondary">nginx:alpine</td>
-                  <td class="px-4 py-3 text-ink-secondary">18.4 MB</td>
-                  <td class="px-4 py-3 text-ink-muted">running</td>
-                </tr>
-                <tr>
-                  <td class="px-4 py-3 text-ink">postgres-db</td>
-                  <td class="px-4 py-3 text-ink-secondary">postgres:16</td>
-                  <td class="px-4 py-3 text-ink-secondary">142.0 MB</td>
-                  <td class="px-4 py-3 text-ink-muted">running</td>
+                  <td class="px-3.5 py-2.5 text-ink">edge-proxy</td>
+                  <td class="px-3.5 py-2.5 text-ink-secondary">18.4 MB</td>
+                  <td class="px-3.5 py-2.5 text-ink-muted">running</td>
                 </tr>
                 <tr class="bg-accent-wash">
-                  <td class="px-4 py-3 font-medium text-ink">worker-img-1648</td>
-                  <td class="px-4 py-3 text-ink-secondary">python:3.11-slim</td>
-                  <td class="px-4 py-3 text-ink">limit 24.0 MB</td>
-                  <td class="px-4 py-3 font-medium text-accent">died (exit 137)</td>
+                  <td class="px-3.5 py-2.5 font-medium text-ink">worker-img-1648</td>
+                  <td class="px-3.5 py-2.5 text-ink">memory.max 24.0 MB</td>
+                  <td class="px-3.5 py-2.5 font-medium text-accent">died (exit 137)</td>
                 </tr>
               </tbody>
             </table>
           </div>
-
-          <div class="grid grid-cols-1 gap-4 border-t border-rule pt-5 sm:grid-cols-3">
-            <div>
-              <div class="font-mono text-[11px] text-ink-muted">Queue isolation</div>
-              <div class="mt-1 font-mono text-[13px] text-ink">asyncio.Queue</div>
-            </div>
-            <div>
-              <div class="font-mono text-[11px] text-ink-muted">Crash-loop cooldown</div>
-              <div class="mt-1 font-mono text-[13px] tabular-nums text-ink">15 seconds</div>
-            </div>
-            <div>
-              <div class="font-mono text-[11px] text-ink-muted">Cascade context</div>
-              <div class="mt-1 font-mono text-[13px] tabular-nums text-ink">Last 5 minutes</div>
-            </div>
-          </div>
-
-          <p class="text-[14px] leading-[1.65] text-ink-secondary">
-            When a non-zero exit arrives, the producer enqueues the event immediately without waiting on Ollama, while recent crashes from <code class="font-mono text-[12.5px] text-ink">reports/incidents_index.json</code> are attached for multi-container failure correlation.
-          </p>
         </div>
 
-        <!-- Panel 2: Log Sanitizer & 5-Class Heuristic -->
-        <div data-stage-panel="sanitize" class="hidden space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3 font-mono text-[12px]">
-            <span class="text-ink">strip_multiplexed_headers() + sanitize_logs()</span>
-            <span class="tabular-nums text-accent">-58.51% mean payload</span>
+        <!-- Stage 2 -->
+        <div data-stage-panel="sanitize" class="hidden grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
+          <div class="lg:col-span-5">
+            <div class="font-mono text-[12px] text-accent">src/log_parser.py</div>
+            <h3 class="mt-1.5 text-[18px] font-medium tracking-[-0.015em] text-ink">
+              Strip CRI noise and classify failure mode
+            </h3>
+            <p class="mt-2 text-[14px] leading-[1.6] text-ink-secondary">
+              Removes 8-byte Podman stream headers, nanosecond CRI timestamps, ANSI escapes, and hex hashes, cutting log payload by 58.51% on average before classifying into 5 failure classes.
+            </p>
           </div>
-
-          <div class="space-y-4">
-            <div class="border border-rule bg-ground p-4">
-              <div class="flex items-center justify-between font-mono text-[11.5px] text-ink-muted">
-                <span>Raw CRI stream frame</span>
-                <span class="tabular-nums">745 bytes</span>
-              </div>
-              <pre class="mt-2.5 overflow-x-auto bg-surface p-3 font-mono text-[11.5px] leading-[1.65] text-ink-muted whitespace-pre-wrap break-all"><code>\x02\x00\x00\x00\x00\x00\x00\x6a 2022-09-05T12:34:56.789012345Z stderr F \x1b[31m[ERROR]\x1b[0m 8ae2a564ee0a91f4 worker.py:10 - MemoryError: cannot allocate memory</code></pre>
+          <div class="space-y-2.5 lg:col-span-7">
+            <div class="border border-rule bg-surface px-3.5 py-2.5 font-mono text-[11.5px] text-ink-muted break-all">
+              <span class="mr-2 text-ink">RAW 745 B</span>\x02\x00\x00\x00 2022-09-05T12:34:56.789012345Z stderr F \x1b[31m[ERROR]\x1b[0m worker.py:10 - MemoryError
             </div>
-
-            <div class="border border-obsidian-rule bg-obsidian p-4 text-[#eef0f4]">
-              <div class="flex items-center justify-between font-mono text-[11.5px] text-[#8e96a5]">
-                <span>Sanitized evidence passed to BM25 and SLM</span>
-                <span class="tabular-nums text-[#7ee787]">275 bytes (-63.1%)</span>
-              </div>
-              <pre class="mt-2.5 overflow-x-auto font-mono text-[12px] leading-[1.65] text-white whitespace-pre-wrap break-words"><code>[ERROR] &lt;HEX_ID&gt; worker.py:10 - MemoryError: cannot allocate memory</code></pre>
-            </div>
-          </div>
-
-          <div class="border-t border-rule pt-5">
-            <div class="font-mono text-[11.5px] text-ink-muted">Five heuristic triage categories</div>
-            <div class="mt-3 flex flex-wrap gap-2 font-mono text-[12px]">
-              <span class="border border-rule bg-ground px-2.5 py-1 text-ink">OOM</span>
-              <span class="border border-rule bg-ground px-2.5 py-1 text-ink">Port Collision</span>
-              <span class="border border-rule bg-ground px-2.5 py-1 text-ink">Permission Denied</span>
-              <span class="border border-rule bg-ground px-2.5 py-1 text-ink">Dependency Timeout</span>
-              <span class="border border-rule bg-ground px-2.5 py-1 text-ink">Application Crash</span>
+            <div class="rounded-[3px] bg-obsidian px-3.5 py-2.5 font-mono text-[11.5px] text-white break-words">
+              <span class="mr-2 text-[#7ee787]">CLEAN 275 B (-63.1%)</span>[ERROR] worker.py:10 - MemoryError: cannot allocate memory
             </div>
           </div>
         </div>
 
-        <!-- Panel 3: Lexical BM25 Retrieval -->
-        <div data-stage-panel="rag" class="hidden space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3 font-mono text-[12px]">
-            <span class="text-ink">config/knowledge_base/*.md</span>
-            <span class="tabular-nums text-accent">0.148 ms mean query</span>
+        <!-- Stage 3 -->
+        <div data-stage-panel="rag" class="hidden grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
+          <div class="lg:col-span-5">
+            <div class="font-mono text-[12px] text-accent">src/lexical_rag.py</div>
+            <h3 class="mt-1.5 text-[18px] font-medium tracking-[-0.015em] text-ink">
+              Retrieve local Markdown SOPs in 0.15 ms
+            </h3>
+            <p class="mt-2 text-[14px] leading-[1.6] text-ink-secondary">
+              Indexes 17 runbook sections across 5 Markdown files in 0.587 ms at startup using Okapi BM25 (k1=1.5, b=0.75) with zero embedding model or vector database overhead.
+            </p>
           </div>
-
-          <div class="grid grid-cols-3 divide-x divide-rule border border-rule bg-ground font-mono">
-            <div class="p-4">
-              <div class="text-[11px] text-ink-muted">Startup index</div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:col-span-7">
+            <div class="border border-rule bg-surface-subtle p-3.5 font-mono">
+              <div class="text-[11px] text-ink-muted">Index startup</div>
               <div class="mt-1 text-[16px] font-medium tabular-nums text-ink">0.587 ms</div>
             </div>
-            <div class="p-4">
-              <div class="text-[11px] text-ink-muted">Indexed chunks</div>
-              <div class="mt-1 text-[16px] font-medium tabular-nums text-ink">17 sections</div>
+            <div class="border border-rule bg-surface-subtle p-3.5 font-mono">
+              <div class="text-[11px] text-ink-muted">Mean query</div>
+              <div class="mt-1 text-[16px] font-medium tabular-nums text-accent">0.148 ms</div>
             </div>
-            <div class="p-4">
-              <div class="text-[11px] text-ink-muted">Context cap</div>
+            <div class="border border-rule bg-surface-subtle p-3.5 font-mono">
+              <div class="text-[11px] text-ink-muted">Prompt cap</div>
               <div class="mt-1 text-[16px] font-medium tabular-nums text-ink">Top 2 / 200w</div>
             </div>
           </div>
+        </div>
 
-          <div class="border border-rule bg-ground p-5">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-2.5 font-mono text-[11.5px]">
-              <span class="font-medium text-accent">Top-1 match: oom_troubleshooting.md</span>
-              <span class="tabular-nums text-ink-muted">k1=1.5, b=0.75</span>
+        <!-- Stage 4 -->
+        <div data-stage-panel="inference" class="hidden grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
+          <div class="lg:col-span-5">
+            <div class="font-mono text-[12px] text-accent">src/ai_client.py</div>
+            <h3 class="mt-1.5 text-[18px] font-medium tracking-[-0.015em] text-ink">
+              Draft RCA locally with a 4-section guard
+            </h3>
+            <p class="mt-2 text-[14px] leading-[1.6] text-ink-secondary">
+              Queries local Ollama (<code class="font-mono text-[12.5px] text-ink">qwen2.5-coder:1.5b</code> Q4_K_M, ~1 GB RAM). Strips <code class="font-mono text-[12.5px] text-ink">&lt;think&gt;</code> blocks and falls back to deterministic SOP synthesis if a heading is missing or Ollama is down.
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-2 font-mono text-[12px] lg:col-span-7">
+            <div class="border border-rule bg-surface-subtle px-3.5 py-2.5 text-ink">
+              ### Incident Summary
             </div>
-            <div class="mt-3 space-y-2 font-mono text-[12px] leading-[1.65] text-ink-secondary">
-              <div class="font-medium text-ink">## 1. Out of Memory (Exit Code 137)</div>
-              <div>Error Pattern: exit code 137, OOMKilled=True, MemoryError, cannot allocate memory</div>
-              <div>Remediation: inspect memory.max and restart container with explicit -m and --memory-swap limits</div>
+            <div class="border border-rule bg-surface-subtle px-3.5 py-2.5 text-ink">
+              ### Root Cause Analysis
+            </div>
+            <div class="border border-rule bg-surface-subtle px-3.5 py-2.5 text-ink">
+              ### Key Log Evidence
+            </div>
+            <div class="border border-rule bg-surface-subtle px-3.5 py-2.5 text-ink">
+              ### Verified Remediation
             </div>
           </div>
+        </div>
+      </div>
+    </div>
 
-          <p class="text-[14px] leading-[1.65] text-ink-secondary">
-            Exact error strings such as <code class="font-mono text-[12.5px] text-ink">ECONNREFUSED</code>, <code class="font-mono text-[12.5px] text-ink">still could not bind()</code>, and <code class="font-mono text-[12.5px] text-ink">exit 137</code> match lexical BM25 cleanly without running an embedding model on CPU.
+    <!-- Detailed Recorded Incident Report Inspector (Preview + Raw Markdown Toggle) -->
+    <div class="px-6 py-10 sm:py-12 lg:px-10">
+      <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <h3 class="text-[20px] font-medium tracking-[-0.02em] text-ink">
+            Recorded incident report output
+          </h3>
+          <p class="mt-1 text-[14px] text-ink-secondary">
+            Switch between three real chaos testbed runs and toggle between rendered Preview and Raw Markdown.
           </p>
         </div>
 
-        <!-- Panel 4: Local 4-Bit SLM + Deterministic Guard -->
-        <div data-stage-panel="inference" class="hidden space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3 font-mono text-[12px]">
-            <span class="text-ink">Ollama local REST API (qwen2.5-coder:1.5b)</span>
-            <span class="tabular-nums text-accent">GGUF Q4_K_M</span>
+        <!-- Preview / Raw Markdown Mode Toggle -->
+        <div
+          class="inline-flex self-start rounded-[4px] border border-rule bg-surface p-1 sm:self-auto"
+          role="tablist"
+          aria-label="Report view format"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected="true"
+            data-report-mode="preview"
+            class="report-mode-btn inline-flex min-h-[34px] items-center gap-1.5 rounded-[3px] bg-ground px-3 text-[12.5px] font-medium text-ink shadow-[0_1px_2px_rgba(13,15,18,0.06)] transition-colors duration-150"
+          >
+            <PhosphorIcon name="eye" class="h-3.5 w-3.5" />
+            <span>Preview</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected="false"
+            data-report-mode="raw"
+            class="report-mode-btn inline-flex min-h-[34px] items-center gap-1.5 rounded-[3px] px-3 text-[12.5px] font-medium text-ink-secondary transition-colors duration-150 hover:text-ink"
+          >
+            <PhosphorIcon name="code" class="h-3.5 w-3.5" />
+            <span>Raw Markdown</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Report Inspector Frame -->
+      <div class="mt-6 overflow-hidden rounded-[4px] border border-rule bg-ground">
+        <!-- Top Incident Switcher & Copy Bar -->
+        <div class="flex flex-col gap-2.5 border-b border-rule bg-surface px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div
+            class="no-scrollbar flex items-center gap-1.5 overflow-x-auto"
+            role="tablist"
+            aria-label="Recorded PodRCA incident runs"
+          >
+            {incidentCases.map((item, idx) => (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={idx === 0 ? 'true' : 'false'}
+                data-sample-case={item.id}
+                data-sample-json={JSON.stringify(item)}
+                class:list={[
+                  'sample-case-tab min-h-[34px] shrink-0 whitespace-nowrap rounded-[3px] px-3 py-1 font-mono text-[12px] transition-colors duration-150',
+                  idx === 0
+                    ? 'bg-ground font-medium text-ink shadow-[0_1px_2px_rgba(13,15,18,0.06)]'
+                    : 'text-ink-secondary hover:text-ink',
+                ]}
+              >
+                {item.shortLabel}
+              </button>
+            ))}
           </div>
 
-          <div class="border border-rule bg-ground p-5">
-            <div class="flex items-center justify-between font-mono text-[12px]">
-              <span class="text-ink">4-bit quantized footprint vs FP16 weights</span>
-              <span class="tabular-nums text-accent">~1.0 GB vs ~3.1 GB</span>
+          <div class="flex items-center justify-between gap-3 sm:justify-end">
+            <span
+              id="sample-report-path"
+              class="min-w-0 truncate font-mono text-[11.5px] text-ink-muted"
+            >
+              {first.reportFile}
+            </span>
+            <button
+              id="sample-copy-md"
+              type="button"
+              data-copy={first.rawMarkdown}
+              class="copy-btn inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-[3px] border border-rule-strong bg-ground px-2.5 font-mono text-[11.5px] text-ink transition-colors duration-150 hover:border-ink"
+            >
+              <PhosphorIcon name="copy" class="h-3.5 w-3.5 text-ink-muted" />
+              <span>Copy .md</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Split Inspector Body: Left Telemetry Trace + Right Preview/Raw Markdown -->
+        <div class="grid grid-cols-1 divide-y divide-rule lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+          <!-- Left: Daemon Telemetry & Evidence Trace (placed second on mobile so Preview/Raw toggle sits right above output) -->
+          <div class="order-2 flex flex-col justify-between bg-obsidian p-5 text-[#eef0f4] sm:p-6 lg:order-1 lg:col-span-5">
+            <div>
+              <div class="flex items-center justify-between border-b border-obsidian-rule pb-3 font-mono text-[11.5px] text-[#8e96a5]">
+                <span class="inline-flex items-center gap-1.5">
+                  <PhosphorIcon name="terminal-window" class="h-3.5 w-3.5" />
+                  <span>journalctl --user -u podrca</span>
+                </span>
+                <span id="s-latency" class="tabular-nums text-white">{first.latencySec}</span>
+              </div>
+
+              <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-b border-obsidian-rule pb-4 font-mono text-[12px]">
+                <div>
+                  <dt class="text-[11px] text-[#7c8494]">container</dt>
+                  <dd id="s-container" class="mt-0.5 text-white">{first.containerName}</dd>
+                </div>
+                <div>
+                  <dt class="text-[11px] text-[#7c8494]">exit_code</dt>
+                  <dd id="s-exit" class="mt-0.5 tabular-nums text-[#ff8773]">
+                    {first.exitCode} (OOM={first.oomKilled ? 'True' : 'False'})
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-[11px] text-[#7c8494]">memory.max</dt>
+                  <dd id="s-mem" class="mt-0.5 tabular-nums text-[#d5d9e2]">{first.memoryLimit}</dd>
+                </div>
+                <div>
+                  <dt class="text-[11px] text-[#7c8494]">generator</dt>
+                  <dd id="s-engine" class="mt-0.5 text-[#d5d9e2]">{first.engine}</dd>
+                </div>
+              </dl>
+
+              <div
+                id="s-trace"
+                class="mt-4 space-y-2 font-mono text-[11.5px] leading-[1.6] text-[#9aa3b2]"
+              >
+                {first.daemonTrace.map((line) => (
+                  <div class="break-words">{line}</div>
+                ))}
+              </div>
             </div>
-            <div class="mt-3 h-2 w-full bg-surface">
-              <div class="h-full w-[32%] bg-ink"></div>
-            </div>
-            <div class="mt-4 grid grid-cols-3 gap-4 border-t border-rule pt-3 font-mono text-[11.5px] text-ink-secondary">
-              <div>temperature: 0.1</div>
-              <div>num_predict: 420</div>
-              <div>repeat_penalty: 1.15</div>
+
+            <div class="mt-6 border-t border-obsidian-rule pt-4 font-mono text-[11.5px]">
+              <div class="flex items-center justify-between text-[#8e96a5]">
+                <span>BM25 matched SOP</span>
+                <span id="s-bytes" class="tabular-nums text-white">
+                  {first.rawBytes} B to {first.cleanBytes} B
+                </span>
+              </div>
+              <div id="s-bm25" class="mt-1.5 text-[11.5px] text-[#d5d9e2]">
+                {first.bm25Match}
+              </div>
             </div>
           </div>
 
-          <div class="border border-obsidian-rule bg-obsidian p-5 font-mono text-[12px] text-[#eef0f4]">
-            <div class="text-[#8e96a5]">validate_and_clean_rca() contract</div>
-            <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div class="border border-obsidian-rule bg-obsidian-raised px-3 py-2 text-[#d5d9e2]">
-                1. ### Incident Summary
+          <!-- Right: Preview Mode OR Raw Markdown Mode -->
+          <div class="order-1 lg:order-2 lg:col-span-7">
+            <!-- PREVIEW MODE -->
+            <div id="sample-view-preview" class="block p-5 sm:p-7">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-4">
+                <div>
+                  <div class="text-[17px] font-medium tracking-[-0.015em] text-ink">
+                    Podman Incident Investigation Report
+                  </div>
+                  <div id="p-meta-line" class="mt-1 font-mono text-[11.5px] text-ink-muted">
+                    {first.timestamp} / {first.image}
+                  </div>
+                </div>
+                <span
+                  id="p-guard-badge"
+                  class="inline-flex items-center gap-1 rounded-[3px] border border-[#bbf7d0] bg-[#f0fdf4] px-2.5 py-1 font-mono text-[11px] font-medium text-[#15803d]"
+                >
+                  <PhosphorIcon name="check-circle" class="h-3.5 w-3.5" />
+                  <span>4/4 sections valid</span>
+                </span>
               </div>
-              <div class="border border-obsidian-rule bg-obsidian-raised px-3 py-2 text-[#d5d9e2]">
-                2. ### Root Cause Analysis
-              </div>
-              <div class="border border-obsidian-rule bg-obsidian-raised px-3 py-2 text-[#d5d9e2]">
-                3. ### Key Log Evidence
-              </div>
-              <div class="border border-obsidian-rule bg-obsidian-raised px-3 py-2 text-[#d5d9e2]">
-                4. ### Verified Remediation
+
+              <div class="mt-5 space-y-5 text-[14px]">
+                <div>
+                  <h4 class="font-mono text-[11.5px] font-medium text-ink-muted">
+                    Incident Summary
+                  </h4>
+                  <p id="p-summary" class="mt-1.5 leading-[1.6] text-ink">
+                    {first.rcaSummary}
+                  </p>
+                </div>
+
+                <div>
+                  <h4 class="font-mono text-[11.5px] font-medium text-ink-muted">
+                    Root Cause Analysis (RCA)
+                  </h4>
+                  <p id="p-diagnosis" class="mt-1.5 leading-[1.65] text-ink-secondary">
+                    {first.rcaDiagnosis}
+                  </p>
+                </div>
+
+                <div>
+                  <h4 class="font-mono text-[11.5px] font-medium text-ink-muted">
+                    Key Log Evidence
+                  </h4>
+                  <pre
+                    id="p-log"
+                    class="mt-2 overflow-x-auto rounded-[3px] border border-rule bg-surface p-3.5 font-mono text-[12px] leading-[1.6] text-accent whitespace-pre-wrap break-words"
+                  ><code>{first.sanitizedLog}</code></pre>
+                </div>
+
+                <div>
+                  <h4 class="font-mono text-[11.5px] font-medium text-ink-muted">
+                    Verified Remediation (SOP)
+                  </h4>
+                  <p id="p-remediation-note" class="mt-1.5 text-[13.5px] leading-[1.6] text-ink-secondary">
+                    {first.remediationNote}
+                  </p>
+                  <pre
+                    id="p-cmd"
+                    class="mt-2 overflow-x-auto rounded-[3px] bg-obsidian p-4 font-mono text-[12px] leading-[1.7] text-[#d5f5e3] whitespace-pre-wrap break-words"
+                  ><code>{first.remediationCmd}</code></pre>
+                </div>
               </div>
             </div>
-            <p class="mt-3.5 font-sans text-[13px] leading-[1.6] text-[#9aa3b2]">
-              Automatically strips <code class="font-mono text-[11.5px] text-white">&lt;think&gt;...&lt;/think&gt;</code> tags from reasoning models and trims leaked raw SOP dumps. If any heading is missing or Ollama is offline, <code class="font-mono text-[11.5px] text-white">build_fallback_report()</code> writes a complete 4-section Markdown file deterministically.
-            </p>
+
+            <!-- RAW MARKDOWN MODE -->
+            <div id="sample-view-raw" class="hidden h-full bg-[#12151b] p-5 sm:p-6">
+              <div class="flex items-center justify-between border-b border-obsidian-rule pb-3 font-mono text-[11.5px] text-[#8e96a5]">
+                <span class="inline-flex items-center gap-1.5">
+                  <PhosphorIcon name="file-md" class="h-3.5 w-3.5" />
+                  <span>Raw UTF-8 Markdown file</span>
+                </span>
+                <span>read-only output</span>
+              </div>
+              <pre
+                id="p-raw-md"
+                class="mt-4 overflow-x-auto font-mono text-[12px] leading-[1.72] text-[#e2e6ef] whitespace-pre-wrap break-words"
+              ><code>{first.rawMarkdown}</code></pre>
+            </div>
           </div>
         </div>
       </div>
@@ -271,6 +466,7 @@ const stages = [
 </section>
 
 <script>
+  // 1. Pipeline Stage Tabs
   const stageTabs = document.querySelectorAll<HTMLButtonElement>('[data-stage-tab]');
   const stagePanels = document.querySelectorAll<HTMLElement>('[data-stage-panel]');
 
@@ -281,9 +477,21 @@ const stages = [
       stageTabs.forEach((btn) => {
         const isCurrent = btn === tab;
         btn.setAttribute('aria-selected', String(isCurrent));
-        btn.classList.toggle('bg-surface', isCurrent);
-        btn.classList.toggle('bg-ground', !isCurrent);
-        btn.classList.toggle('hover:bg-surface-subtle', !isCurrent);
+        btn.classList.toggle('border-ink', isCurrent);
+        btn.classList.toggle('bg-ground', isCurrent);
+        btn.classList.toggle('shadow-[0_4px_14px_-8px_rgba(13,15,18,0.16)]', isCurrent);
+        btn.classList.toggle('border-rule', !isCurrent);
+        btn.classList.toggle('bg-ground/70', !isCurrent);
+
+        const iconBox = btn.querySelector('.stage-icon');
+        if (iconBox) {
+          iconBox.classList.toggle('border-accent/30', isCurrent);
+          iconBox.classList.toggle('bg-accent-wash', isCurrent);
+          iconBox.classList.toggle('text-accent', isCurrent);
+          iconBox.classList.toggle('border-rule', !isCurrent);
+          iconBox.classList.toggle('bg-surface', !isCurrent);
+          iconBox.classList.toggle('text-ink-secondary', !isCurrent);
+        }
 
         const mod = btn.querySelector('.stage-mod');
         if (mod) {
@@ -291,13 +499,144 @@ const stages = [
           mod.classList.toggle('font-medium', isCurrent);
           mod.classList.toggle('text-ink-muted', !isCurrent);
         }
+
+        const beam = btn.querySelector('.stage-beam');
+        if (beam) {
+          beam.classList.toggle('flow-rail-spark', isCurrent);
+          beam.classList.toggle('opacity-100', isCurrent);
+          beam.classList.toggle('opacity-0', !isCurrent);
+        }
       });
 
       stagePanels.forEach((panel) => {
         const show = panel.dataset.stagePanel === target;
-        panel.classList.toggle('block', show);
+        panel.classList.toggle('grid', show);
         panel.classList.toggle('hidden', !show);
       });
+    });
+  });
+
+  // 2. Preview / Raw Markdown Mode Switcher
+  const modeBtns = document.querySelectorAll<HTMLButtonElement>('[data-report-mode]');
+  const previewPane = document.getElementById('sample-view-preview');
+  const rawPane = document.getElementById('sample-view-raw');
+
+  const modeActiveCls = ['bg-ground', 'text-ink', 'shadow-[0_1px_2px_rgba(13,15,18,0.06)]'];
+  const modeInactiveCls = ['text-ink-secondary', 'hover:text-ink'];
+
+  modeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.reportMode;
+      modeBtns.forEach((b) => {
+        const active = b === btn;
+        b.setAttribute('aria-selected', String(active));
+        if (active) {
+          b.classList.remove(...modeInactiveCls);
+          b.classList.add(...modeActiveCls);
+        } else {
+          b.classList.remove(...modeActiveCls);
+          b.classList.add(...modeInactiveCls);
+        }
+      });
+
+      if (previewPane && rawPane) {
+        const isPreview = mode === 'preview';
+        previewPane.classList.toggle('block', isPreview);
+        previewPane.classList.toggle('hidden', !isPreview);
+        rawPane.classList.toggle('block', !isPreview);
+        rawPane.classList.toggle('hidden', isPreview);
+      }
+    });
+  });
+
+  // 3. Recorded Incident Case Switcher
+  const sampleTabs = document.querySelectorAll<HTMLButtonElement>('[data-sample-case]');
+  const byId = (id: string) => document.getElementById(id);
+
+  const tabActiveCls = ['bg-ground', 'font-medium', 'text-ink', 'shadow-[0_1px_2px_rgba(13,15,18,0.06)]'];
+  const tabInactiveCls = ['text-ink-secondary', 'hover:text-ink'];
+
+  sampleTabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const raw = btn.dataset.sampleJson;
+      if (!raw) return;
+      const item = JSON.parse(raw);
+
+      sampleTabs.forEach((t) => {
+        const active = t === btn;
+        t.setAttribute('aria-selected', String(active));
+        if (active) {
+          t.classList.remove(...tabInactiveCls);
+          t.classList.add(...tabActiveCls);
+        } else {
+          t.classList.remove(...tabActiveCls);
+          t.classList.add(...tabInactiveCls);
+        }
+      });
+
+      const reportPath = byId('sample-report-path');
+      const copyBtn = byId('sample-copy-md') as HTMLButtonElement | null;
+      const latEl = byId('s-latency');
+      const containerEl = byId('s-container');
+      const exitEl = byId('s-exit');
+      const memEl = byId('s-mem');
+      const engineEl = byId('s-engine');
+      const traceEl = byId('s-trace');
+      const bytesEl = byId('s-bytes');
+      const bm25El = byId('s-bm25');
+
+      const metaLine = byId('p-meta-line');
+      const guardBadge = byId('p-guard-badge');
+      const summaryEl = byId('p-summary');
+      const diagEl = byId('p-diagnosis');
+      const logEl = byId('p-log')?.querySelector('code');
+      const noteEl = byId('p-remediation-note');
+      const cmdEl = byId('p-cmd')?.querySelector('code');
+      const rawMdEl = byId('p-raw-md')?.querySelector('code');
+
+      if (reportPath) reportPath.textContent = item.reportFile;
+      if (copyBtn) copyBtn.dataset.copy = item.rawMarkdown;
+      if (latEl) latEl.textContent = item.latencySec;
+      if (containerEl) containerEl.textContent = item.containerName;
+      if (exitEl) exitEl.textContent = `${item.exitCode} (OOM=${item.oomKilled ? 'True' : 'False'})`;
+      if (memEl) memEl.textContent = item.memoryLimit;
+      if (engineEl) engineEl.textContent = item.engine;
+
+      if (traceEl) {
+        traceEl.innerHTML = '';
+        item.daemonTrace.forEach((line: string) => {
+          const row = document.createElement('div');
+          row.className = 'break-words';
+          row.textContent = line;
+          traceEl.appendChild(row);
+        });
+      }
+
+      if (bytesEl) bytesEl.textContent = `${item.rawBytes} B to ${item.cleanBytes} B`;
+      if (bm25El) bm25El.textContent = item.bm25Match;
+
+      if (metaLine) metaLine.textContent = `${item.timestamp} / ${item.image}`;
+      if (guardBadge) {
+        const labelSpan = guardBadge.querySelector('span');
+        if (labelSpan) {
+          labelSpan.textContent = item.usedFallback
+            ? 'Fallback guard active (4/4 valid)'
+            : '4/4 sections valid';
+        }
+        guardBadge.classList.toggle('border-[#fde68a]', item.usedFallback);
+        guardBadge.classList.toggle('bg-[#fffbeb]', item.usedFallback);
+        guardBadge.classList.toggle('text-[#b45309]', item.usedFallback);
+        guardBadge.classList.toggle('border-[#bbf7d0]', !item.usedFallback);
+        guardBadge.classList.toggle('bg-[#f0fdf4]', !item.usedFallback);
+        guardBadge.classList.toggle('text-[#15803d]', !item.usedFallback);
+      }
+
+      if (summaryEl) summaryEl.textContent = item.rcaSummary;
+      if (diagEl) diagEl.textContent = item.rcaDiagnosis;
+      if (logEl) logEl.textContent = item.sanitizedLog;
+      if (noteEl) noteEl.textContent = item.remediationNote;
+      if (cmdEl) cmdEl.textContent = item.remediationCmd;
+      if (rawMdEl) rawMdEl.textContent = item.rawMarkdown;
     });
   });
 </script>

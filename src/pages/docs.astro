@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
+import PhosphorIcon from '../components/PhosphorIcon.astro';
 import { incidentCases, categoryMetrics, pipelineModules } from '../data/telemetry';
 
 const first = incidentCases[0];
@@ -174,12 +175,33 @@ podman run --rm \\
             </div>
 
             <div class="space-y-4 p-5 sm:p-6 lg:col-span-7">
-              <div class="flex flex-col gap-1 border-b border-rule pb-3 sm:flex-row sm:items-center sm:justify-between">
-                <span class="font-mono text-[11.5px] text-ink-muted">Generated 4-section Markdown output</span>
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3">
+                <div class="inline-flex rounded-[3px] border border-rule bg-surface p-0.5" role="tablist" aria-label="Documentation report format">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    data-doc-mode="preview"
+                    class="doc-mode-btn inline-flex min-h-[28px] items-center gap-1.5 rounded-[2px] bg-ground px-2.5 text-[11.5px] font-medium text-ink shadow-[0_1px_2px_rgba(13,15,18,0.06)]"
+                  >
+                    <PhosphorIcon name="eye" class="h-3.5 w-3.5" />
+                    <span>Preview</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    data-doc-mode="raw"
+                    class="doc-mode-btn inline-flex min-h-[28px] items-center gap-1.5 rounded-[2px] px-2.5 text-[11.5px] font-medium text-ink-secondary hover:text-ink"
+                  >
+                    <PhosphorIcon name="code" class="h-3.5 w-3.5" />
+                    <span>Raw Markdown</span>
+                  </button>
+                </div>
                 <span id="d-image" class="font-mono text-[11.5px] text-ink-secondary">{first.image}</span>
               </div>
 
-              <div class="space-y-4 text-[14px]">
+              <div id="d-view-preview" class="block space-y-4 text-[14px]">
                 <div>
                   <div class="font-mono text-[11.5px] text-ink-muted">### Incident Summary</div>
                   <p id="d-summary" class="mt-1 leading-[1.6] text-ink">{first.rcaSummary}</p>
@@ -195,6 +217,13 @@ podman run --rm \\
                     class="mt-2 whitespace-pre-wrap break-words rounded-[3px] bg-obsidian p-4 font-mono text-[11.5px] leading-[1.65] text-[#d5f5e3]"
                   ><code>{first.remediationCmd}</code></pre>
                 </div>
+              </div>
+
+              <div id="d-view-raw" class="hidden">
+                <pre
+                  id="d-raw-md"
+                  class="overflow-x-auto whitespace-pre-wrap break-words rounded-[3px] bg-obsidian p-4 font-mono text-[11.5px] leading-[1.7] text-[#e2e6ef]"
+                ><code>{first.rawMarkdown}</code></pre>
               </div>
             </div>
           </div>
@@ -415,6 +444,7 @@ podman run --rm \\
       const sumEl = el('d-summary');
       const diagEl = el('d-diagnosis');
       const remEl = el('d-remediation')?.querySelector('code');
+      const rawMdEl = el('d-raw-md')?.querySelector('code');
 
       if (fileEl) fileEl.textContent = data.reportFile;
       if (containerEl) containerEl.textContent = data.containerName;
@@ -429,6 +459,36 @@ podman run --rm \\
       if (sumEl) sumEl.textContent = data.rcaSummary;
       if (diagEl) diagEl.textContent = data.rcaDiagnosis;
       if (remEl) remEl.textContent = data.remediationCmd;
+      if (rawMdEl) rawMdEl.textContent = data.rawMarkdown;
+    });
+  });
+
+  const docModeBtns = document.querySelectorAll<HTMLButtonElement>('[data-doc-mode]');
+  const docPreview = el('d-view-preview');
+  const docRaw = el('d-view-raw');
+  const docModeActive = ['bg-ground', 'text-ink', 'shadow-[0_1px_2px_rgba(13,15,18,0.06)]'];
+  const docModeInactive = ['text-ink-secondary', 'hover:text-ink'];
+
+  docModeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const isPreview = btn.dataset.docMode === 'preview';
+      docModeBtns.forEach((b) => {
+        const active = b === btn;
+        b.setAttribute('aria-selected', String(active));
+        if (active) {
+          b.classList.remove(...docModeInactive);
+          b.classList.add(...docModeActive);
+        } else {
+          b.classList.remove(...docModeActive);
+          b.classList.add(...docModeInactive);
+        }
+      });
+      if (docPreview && docRaw) {
+        docPreview.classList.toggle('block', isPreview);
+        docPreview.classList.toggle('hidden', !isPreview);
+        docRaw.classList.toggle('block', !isPreview);
+        docRaw.classList.toggle('hidden', isPreview);
+      }
     });
   });
 

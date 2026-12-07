@@ -1,0 +1,57 @@
+---
+import bookOpenText from '@phosphor-icons/core/assets/regular/book-open-text.svg?raw';
+import checkCircle from '@phosphor-icons/core/assets/regular/check-circle.svg?raw';
+import code from '@phosphor-icons/core/assets/regular/code.svg?raw';
+import copy from '@phosphor-icons/core/assets/regular/copy.svg?raw';
+import cpu from '@phosphor-icons/core/assets/regular/cpu.svg?raw';
+import cube from '@phosphor-icons/core/assets/regular/cube.svg?raw';
+import eye from '@phosphor-icons/core/assets/regular/eye.svg?raw';
+import fileMd from '@phosphor-icons/core/assets/regular/file-md.svg?raw';
+import fileText from '@phosphor-icons/core/assets/regular/file-text.svg?raw';
+import funnelSimple from '@phosphor-icons/core/assets/regular/funnel-simple.svg?raw';
+import hardDrives from '@phosphor-icons/core/assets/regular/hard-drives.svg?raw';
+import lockSimple from '@phosphor-icons/core/assets/regular/lock-simple.svg?raw';
+import magnifyingGlass from '@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw';
+import pkg from '@phosphor-icons/core/assets/regular/package.svg?raw';
+import plugsConnected from '@phosphor-icons/core/assets/regular/plugs-connected.svg?raw';
+import shieldCheck from '@phosphor-icons/core/assets/regular/shield-check.svg?raw';
+import terminalWindow from '@phosphor-icons/core/assets/regular/terminal-window.svg?raw';
+import warningCircle from '@phosphor-icons/core/assets/regular/warning-circle.svg?raw';
+import wrench from '@phosphor-icons/core/assets/regular/wrench.svg?raw';
+
+const ICONS: Record<string, string> = {
+  'book-open-text': bookOpenText,
+  'check-circle': checkCircle,
+  code,
+  copy,
+  cpu,
+  cube,
+  eye,
+  'file-md': fileMd,
+  'file-text': fileText,
+  'funnel-simple': funnelSimple,
+  'hard-drives': hardDrives,
+  'lock-simple': lockSimple,
+  'magnifying-glass': magnifyingGlass,
+  package: pkg,
+  'plugs-connected': plugsConnected,
+  'shield-check': shieldCheck,
+  'terminal-window': terminalWindow,
+  'warning-circle': warningCircle,
+  wrench,
+};
+
+interface Props {
+  name: string;
+  class?: string;
+}
+
+const { name, class: className = 'h-4 w-4' } = Astro.props;
+const rawSvg = ICONS[name] ?? terminalWindow;
+const renderedSvg = rawSvg.replace(
+  '<svg ',
+  `<svg class="${className}" aria-hidden="true" focusable="false" `,
+);
+---
+
+<Fragment set:html={renderedSvg} />

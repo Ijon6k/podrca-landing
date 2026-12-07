@@ -1,24 +1,30 @@
 ---
+import PhosphorIcon from './PhosphorIcon.astro';
+
 const guarantees = [
   {
+    icon: 'plugs-connected',
     spec: '0 root privileges',
     title: 'Rootless socket native',
     description:
       'Connects directly to /run/user/<UID>/podman/podman.sock and deploys cleanly as unprivileged systemd --user Quadlet units.',
   },
   {
+    icon: 'magnifying-glass',
     spec: '0.148 ms lookup',
     title: 'Zero-vector BM25 runbooks',
     description:
       'Indexes Markdown troubleshooting SOPs in memory at startup with no embedding model, GPU memory, or external vector store.',
   },
   {
+    icon: 'cpu',
     spec: '~1.0 GB RAM',
     title: 'Offline 4-bit CPU inference',
     description:
       'Runs qwen2.5-coder:1.5b (GGUF Q4_K_M) inside local Ollama so container logs and credentials never leave your host.',
   },
   {
+    icon: 'shield-check',
     spec: '4/4 sections valid',
     title: 'Deterministic fallback guard',
     description:
@@ -45,15 +51,18 @@ const guarantees = [
         {guarantees.map((item, index) => (
           <div
             class:list={[
-              'px-6 py-8 sm:px-8 sm:py-10',
+              'px-6 py-8 transition-colors duration-150 hover:bg-surface-subtle sm:px-8 sm:py-10',
               index >= 2 ? 'sm:border-t sm:border-rule' : '',
               index % 2 === 1 ? 'sm:border-l sm:border-rule' : '',
             ]}
           >
-            <div class="font-mono text-[13px] font-medium tabular-nums text-accent">
-              {item.spec}
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-[12.5px] font-medium tabular-nums text-accent">
+                {item.spec}
+              </span>
+              <PhosphorIcon name={item.icon} class="h-[18px] w-[18px] text-ink-muted" />
             </div>
-            <h3 class="mt-3 text-[17px] font-medium tracking-[-0.015em] text-ink">
+            <h3 class="mt-3.5 text-[17px] font-medium tracking-[-0.015em] text-ink">
               {item.title}
             </h3>
             <p class="mt-2 text-[14px] leading-[1.65] text-ink-secondary">
